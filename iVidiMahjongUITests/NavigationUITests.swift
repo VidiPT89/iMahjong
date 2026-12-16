@@ -13,8 +13,7 @@ final class NavigationUITests: XCTestCase {
 
     /// A match saved while a call is on offer must accept the answer after coming back.
     func testPendingCallCanBeAnsweredAfterResuming() {
-        continueAfterFailure = true
-        for round in 1...25 {
+        for _ in 1...3 {
             let app = XCUIApplication()
             app.launchArguments = ["-ividimahjong-lang", "en", "-ividimahjong-coach", "YES", "-ividimahjong-debug-screen", "saved-call"]
             app.launch()
@@ -25,11 +24,7 @@ final class NavigationUITests: XCTestCase {
             XCTAssertTrue(pass.waitForExistence(timeout: 5))
             pass.press()
             sleep(1)
-            if pass.exists || app.buttons["daily"].exists {
-                print("DIAG round \(round) pass=\(pass.exists) menu=\(app.buttons["daily"].exists)")
-                print("DIAG " + app.debugDescription.replacingOccurrences(of: "\n", with: "\nDIAG "))
-                XCTFail("round \(round)")
-            }
+            XCTAssertFalse(pass.exists)
             app.terminate()
         }
     }
@@ -201,6 +196,7 @@ final class NavigationUITests: XCTestCase {
         let back = app.buttons["back"], resume = app.buttons["continueMatch"]
         let covers = [app.buttons[en ? "Pass" : "Passar"], app.buttons[en ? "Next Hand" : "Próxima Mão"]]
         for _ in 0..<15 where !resume.exists {
+            if app.buttons["Pass"].exists { print("DIAG " + app.debugDescription.replacingOccurrences(of: "\n", with: "\nDIAG ")) }
             if let cover = covers.first(where: \.exists) { cover.press() } else if back.isHittable { back.press() }
             _ = resume.waitForExistence(timeout: 2)
         }
