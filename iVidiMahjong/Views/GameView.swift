@@ -131,12 +131,12 @@ struct GameView: View {
                 Button(loc.lang == .pt ? "Perspetiva 3D" : "3D perspective") { overhead = false }
                 Button(loc.lang == .pt ? "Vista de cima" : "Top view") { overhead = true }
             } label: {
-                Image(systemName: "paintpalette").frame(width: 44, height: 44)
+                Image(systemName: "paintpalette").frame(width: 44, height: 44).contentShape(Rectangle())
             }.menuStyle(.borderlessButton)
                 .fixedSize().foregroundColor(Theme.accent)
                 .accessibilityLabel(loc.lang == .pt ? "Aspeto da mesa" : "Table appearance")
             Button(action: { modal = .confirmRestart }) {
-                Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
+                Image(systemName: "arrow.clockwise").frame(width: 44, height: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).foregroundColor(Theme.textDim).accessibilityLabel(loc.t("restart"))
         }.padding(12)
     }

@@ -1,19 +1,17 @@
 name: Verify Apple app
-on: [push]
+on: [push, pull_request]
 permissions:
   contents: read
 jobs:
   apple:
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        n: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
-      - run: xcodebuild -project iVidiMahjong.xcodeproj -scheme iVidiMahjong-macOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -resultBundlePath out.xcresult test
+      - run: swift test
+      - run: xcodebuild -project iVidiMahjong.xcodeproj -scheme iVidiMahjong-macOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -resultBundlePath mac-tests.xcresult test
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: result-${{ matrix.n }}
-          path: out.xcresult
+          name: mac-tests
+          path: mac-tests.xcresult
+      - run: xcodebuild -project iVidiMahjong.xcodeproj -scheme iVidiMahjong-iOS -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

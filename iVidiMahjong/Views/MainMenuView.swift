@@ -61,6 +61,7 @@ struct DifficultyPicker: View {
                 .padding(.horizontal, 11)
                 .padding(.vertical, 8)
                 .background(Capsule().fill(selected == value ? Theme.accent : Color.clear))
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -94,7 +95,7 @@ struct MainMenuView: View {
                         Spacer()
                         Button(action: { soundEnabled.toggle() }) {
                             Image(systemName: soundEnabled ? "speaker.wave.2" : "speaker.slash")
-                                .frame(width: 44, height: 44)
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
                         }.buttonStyle(.plain).foregroundColor(Theme.text)
                             .accessibilityLabel(loc.t(soundEnabled ? "muteSound" : "enableSound"))
                         LangToggle()

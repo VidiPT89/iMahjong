@@ -22,7 +22,13 @@ final class NavigationUITests: XCTestCase {
             resume.press()
             let pass = app.buttons["Pass"]
             XCTAssertTrue(pass.waitForExistence(timeout: 5))
-            pass.press()
+            // Near the edge: the whole button has to answer, not just its text.
+            let edge = pass.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            #if os(macOS)
+            edge.click()
+            #else
+            edge.tap()
+            #endif
             sleep(1)
             XCTAssertFalse(pass.exists)
             app.terminate()
@@ -30,6 +36,27 @@ final class NavigationUITests: XCTestCase {
     }
 
     #if os(iOS)
+    /// Every control needs a spoken name and a usable touch area on every screen.
+    @available(iOS 17.0, *)
+    func testAccessibilityAudit() throws {
+        continueAfterFailure = true
+        for screen in ["", "academy", "lesson3", "waits", "discard", "path", "yaku", "safety", "score", "daily", "setup", "coach", "levels", "howto", "solitaire"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ividimahjong-lang", "pt", "-ividimahjong-coach", "YES", "-ividimahjong-debug-reset", "YES"]
+                + (screen.isEmpty ? [] : ["-ividimahjong-debug-screen", screen])
+            app.launch()
+            sleep(2)
+            try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait, .elementDetection]) { issue in
+                // Small tiles and progress bars are only read, never pressed.
+                let pressable = issue.element.map { [.button, .link, .switch].contains($0.elementType) } ?? false
+                if issue.auditType == .hitRegion && !pressable { return true }
+                print("AUDIT [\(screen)] \(issue.compactDescription) \(issue.element?.label ?? "")")
+                return false
+            }
+            app.terminate()
+        }
+    }
+
     /// The hand and the coach must stay on screen when the phone is on its side.
     func testRiichiTableInLandscape() {
         let app = XCUIApplication()
@@ -196,7 +223,6 @@ final class NavigationUITests: XCTestCase {
         let back = app.buttons["back"], resume = app.buttons["continueMatch"]
         let covers = [app.buttons[en ? "Pass" : "Passar"], app.buttons[en ? "Next Hand" : "Próxima Mão"]]
         for _ in 0..<15 where !resume.exists {
-            if app.buttons["Pass"].exists { print("DIAG " + app.debugDescription.replacingOccurrences(of: "\n", with: "\nDIAG ")) }
             if let cover = covers.first(where: \.exists) { cover.press() } else if back.isHittable { back.press() }
             _ = resume.waitForExistence(timeout: 2)
         }

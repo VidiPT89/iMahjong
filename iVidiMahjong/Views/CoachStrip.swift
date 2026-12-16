@@ -132,6 +132,8 @@ struct CoachLines: View {
                         Text("+\(line.tiles.count - shownTiles)").rounded(12, .medium).foregroundColor(Theme.textDim)
                     }
                 }
+                // VoiceOver reads the advice and its tiles as one sentence.
+                .accessibilityElement(children: .combine)
             }
         }
     }
