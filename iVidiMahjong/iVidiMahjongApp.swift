@@ -38,5 +38,23 @@ struct iVidiMahjongApp: App {
 #if os(macOS)
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // The window exists once SwiftUI has finished its first pass.
+        DispatchQueue.main.async { NSApp.windows.forEach(Self.keepOnScreen) }
+    }
+
+    /// The default or remembered frame can be larger than a small or scaled display, which
+    /// would leave the back button and the window controls out of reach.
+    private static func keepOnScreen(_ window: NSWindow) {
+        guard window.styleMask.contains(.titled), !window.styleMask.contains(.fullScreen),
+              let area = (window.screen ?? NSScreen.main)?.visibleFrame, !area.contains(window.frame) else { return }
+        var frame = window.frame
+        frame.size.width = min(frame.width, area.width)
+        frame.size.height = min(frame.height, area.height)
+        frame.origin.x = min(max(frame.minX, area.minX), area.maxX - frame.width)
+        frame.origin.y = min(max(frame.minY, area.minY), area.maxY - frame.height)
+        window.setFrame(frame, display: true)
+    }
 }
 #endif
