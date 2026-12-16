@@ -11,6 +11,27 @@ final class NavigationUITests: XCTestCase {
     func testMainScreensInEnglish() { walkMainScreens(lang: "en") }
     func testMainScreensInPortuguese() { walkMainScreens(lang: "pt") }
 
+    /// A match saved while a call is on offer must accept the answer after coming back.
+    func testPendingCallCanBeAnsweredAfterResuming() {
+        for _ in 1...3 {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ividimahjong-lang", "en", "-ividimahjong-coach", "YES", "-ividimahjong-debug-reset", "YES", "-ividimahjong-debug-screen", "saved-call"]
+            app.launch()
+            let resume = app.buttons["continueRiichi"]
+            XCTAssertTrue(resume.waitForExistence(timeout: 10))
+            resume.press()
+            let pass = app.buttons["Pass"]
+            XCTAssertTrue(pass.waitForExistence(timeout: 5))
+            let advice = app.descendants(matching: .any)["call-advice"]
+            XCTAssertTrue(advice.exists)
+            pass.press()
+            let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: pass)
+            wait(for: [gone], timeout: 3)
+            snapshot("15-after-pass", "en")
+            app.terminate()
+        }
+    }
+
     #if os(iOS)
     /// The hand and the coach must stay on screen when the phone is on its side.
     func testRiichiTableInLandscape() {
