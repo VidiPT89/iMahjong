@@ -18,11 +18,11 @@ private struct LevelTile: View {
 
                 if unlocked {
                     Text("\(level)")
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .rounded(16, .bold)
                         .foregroundColor(cleared ? Theme.accent : Theme.text)
                 } else {
                     Image(systemName: "lock.fill")
-                        .font(.system(size: 13, design: .rounded))
+                        .rounded(13)
                         .foregroundColor(Theme.textFaint)
                 }
             }
@@ -52,7 +52,7 @@ private struct LevelTierSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .rounded(12, .bold)
                 .tracking(1.5)
                 .textCase(.uppercase)
                 .foregroundColor(Theme.textFaint)
@@ -86,14 +86,14 @@ struct LevelSelectView: View {
                 HStack {
                     BackButton(action: onBack)
                     Spacer()
-                    Text(loc.t("levelsSelectTitle")).font(.system(size: 17, weight: .semibold, design: .rounded)).foregroundColor(Theme.text)
+                    Text(loc.t("levelsSelectTitle")).rounded(17, .semibold).foregroundColor(Theme.text)
                     Spacer()
                     Color.clear.frame(width: 44, height: 44)
                 }
                 .padding()
 
                 Text(loc.t("levelsSelectSubtitle"))
-                    .font(.system(size: 13, design: .rounded))
+                    .rounded(13)
                     .foregroundColor(Theme.textDim)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
@@ -101,7 +101,7 @@ struct LevelSelectView: View {
 
                 if bestLevel >= LEVELS_MAX_LEVEL {
                     Text(loc.t("allLevelsComplete"))
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .rounded(13, .semibold)
                         .foregroundColor(Theme.accent)
                         .padding(.bottom, 10)
                 }

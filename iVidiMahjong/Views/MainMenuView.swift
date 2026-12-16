@@ -11,7 +11,7 @@ struct LangToggle: View {
                 Text("EN")
                     .foregroundColor(loc.lang == .en ? Theme.bg : Theme.textDim)
             }
-            .font(.system(size: 12, weight: .bold, design: .rounded))
+            .rounded(12, .bold)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .background(
@@ -38,7 +38,7 @@ struct DifficultyPicker: View {
     var body: some View {
         VStack(spacing: 6) {
             Text(loc.t("difficultyLabel"))
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .rounded(10, .semibold)
                 .tracking(1.5)
                 .foregroundColor(Theme.textFaint)
                 .textCase(.uppercase)
@@ -56,7 +56,7 @@ struct DifficultyPicker: View {
     private func option(_ value: Difficulty, label: String) -> some View {
         Button(action: { selected = value }) {
             Text(label)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .rounded(12, .bold)
                 .foregroundColor(selected == value ? Theme.bg : Theme.textFaint)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 8)
@@ -78,6 +78,10 @@ struct MainMenuView: View {
     let onTraditionalMode: () -> Void
     let onAcademy: () -> Void
     let lessonsDone: Int
+    let hasMatch: Bool
+    let dailyDone: Bool
+    let onContinueMatch: () -> Void
+    let onDaily: () -> Void
 
     var body: some View {
         let pt = loc.lang == .pt
@@ -102,7 +106,7 @@ struct MainMenuView: View {
                     }.padding(.top, 24).padding(.bottom, 6).accessibilityHidden(true)
                     VStack(spacing: 10) {
                         Text(pt ? "Aprende Riichi Mahjong" : "Learn Riichi Mahjong")
-                            .font(.system(size: 32, weight: .semibold, design: .rounded))
+                            .rounded(32, .semibold)
                             .foregroundColor(Theme.text).multilineTextAlignment(.center)
                         Text(pt ? "Lições curtas, treinos sem fim e uma mesa com treinador que explica cada jogada."
                                 : "Short lessons, endless drills and a coached table that explains every move.")
@@ -115,6 +119,17 @@ struct MainMenuView: View {
                         if lessonsDone > 0 {
                             Text(pt ? "\(lessonsDone) de \(ACADEMY_LESSONS.count) lições feitas" : "\(lessonsDone) of \(ACADEMY_LESSONS.count) lessons done")
                                 .font(.system(.caption, design: .rounded)).foregroundColor(Theme.accent)
+                        }
+                        Button(action: onDaily) {
+                            Label(dailyDone ? (pt ? "Desafio do dia feito" : "Daily challenge done") : (pt ? "Desafio do dia" : "Daily challenge"),
+                                  systemImage: dailyDone ? "checkmark.circle.fill" : "flame.fill")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .accessibilityIdentifier("daily")
+                        if hasMatch {
+                            Button(pt ? "Continuar partida de Riichi" : "Continue Riichi match", action: onContinueMatch)
+                                .buttonStyle(SecondaryButtonStyle())
+                                .accessibilityIdentifier("continueRiichi")
                         }
                         Button(pt ? "Mesa Riichi com treinador" : "Coached Riichi table", action: onTraditionalMode)
                             .buttonStyle(SecondaryButtonStyle())

@@ -15,7 +15,9 @@ func sortTiles(_ tiles: [String]) -> [String] {
 
 /// Tile types that would complete this hand (13 tiles minus 3 per meld).
 func winningTiles(_ hand: [String], _ melds: [Meld] = []) -> [String] {
-    STANDARD_TYPE_IDS.filter { checkWin(hand + [$0], melds).win }
+    // Only a tenpai hand has waits, and only tiles that improve it can be one of them.
+    guard hand.count == 13 - 3 * melds.count, Shanten.of(hand, melds: melds.count) == 0 else { return [] }
+    return sortTiles(improvingTiles(hand, melds)).filter { checkWin(hand + [$0], melds).win }
 }
 
 /// Copies of `waits` the player cannot see anywhere (hand, own melds, discards).
@@ -88,11 +90,18 @@ func randomCompleteHand<G: RandomNumberGenerator>(suits: [String], honors: Bool,
     }
 }
 
-// MARK: - Drills
-
-enum DrillKind: String, CaseIterable {
-    case waits, discard, score
+/// Turns `count` groups of a complete hand into called chi/pon; the rest stays concealed.
+func openGroups<G: RandomNumberGenerator>(of hand: [String], count: Int, using rng: inout G) -> (hand: [String], melds: [Meld]) {
+    guard let decomposition = findDecompositions(hand, 4).randomElement(using: &rng) else { return (hand, []) }
+    var rest = hand
+    let melds = decomposition.groups.shuffled(using: &rng).prefix(count).map { group -> Meld in
+        for tile in group.tiles { rest.remove(at: rest.firstIndex(of: tile)!) }
+        return Meld(kind: group.kind == .sequence ? .chi : .pon, tiles: group.tiles, concealed: false)
+    }
+    return (rest, Array(melds))
 }
+
+// MARK: - Drills
 
 struct WaitDrill {
     let hand: [String]
@@ -223,7 +232,7 @@ func waitShape(_ eval: BestEvaluation) -> WaitShape? {
     return .ryanmen
 }
 
-/// The fu of a closed hand, itemised the same way `calculateFu` adds it up.
+/// The fu of a winning hand, itemised the same way `calculateFu` adds it up.
 func fuBreakdown(_ eval: BestEvaluation) -> [FuPart] {
     let ctx = eval.context
     if ctx.handKind == .chiitoitsu { return [.sevenPairs] }
@@ -263,7 +272,9 @@ func roundedFu(_ parts: [FuPart]) -> Int {
 }
 
 struct ScoreDrill {
+    /// The concealed tiles, winning tile included.
     let hand: [String]
+    let melds: [Meld]
     let winTile: String
     let winType: WinType
     let isDealer: Bool
@@ -276,17 +287,19 @@ struct ScoreDrill {
     let choices: [Int]
 }
 
-func makeScoreDrill<G: RandomNumberGenerator>(using rng: inout G) -> ScoreDrill {
+/// Level 0 is a closed hand; level 1 has one or two called groups.
+func makeScoreDrill<G: RandomNumberGenerator>(level: Int = 0, using rng: inout G) -> ScoreDrill {
     while true {
-        let hand = randomCompleteHand(suits: SUIT_PREFIXES, honors: Bool.random(using: &rng), using: &rng)
+        let complete = randomCompleteHand(suits: SUIT_PREFIXES, honors: Bool.random(using: &rng), using: &rng)
+        let (hand, melds) = level == 0 ? (complete, []) : openGroups(of: complete, count: Int.random(in: 1...2, using: &rng), using: &rng)
         let winTile = hand.randomElement(using: &rng)!
         let isDealer = Int.random(in: 0..<4, using: &rng) == 0
         let seatWind = isDealer ? "wE" : ["wS", "wW", "wN"].randomElement(using: &rng)!
         let winType: WinType = Bool.random(using: &rng) ? .ron : .tsumo
-        let riichi = Int.random(in: 0..<3, using: &rng) == 0
+        let riichi = melds.isEmpty && Int.random(in: 0..<3, using: &rng) == 0
         let dora = [0, 0, 1, 2].randomElement(using: &rng)!
         let ctx = WinContext(
-            concealed: true, openMelds: [], winTile: winTile, winType: winType,
+            concealed: melds.isEmpty, openMelds: melds, winTile: winTile, winType: winType,
             seatWind: seatWind, roundWind: "wE", riichi: riichi, doubleRiichi: false,
             ippatsu: false, haitei: false, houtei: false, rinshan: false,
             doraCount: dora, uraDoraCount: 0
@@ -303,60 +316,11 @@ func makeScoreDrill<G: RandomNumberGenerator>(using rng: inout G) -> ScoreDrill 
             if total != payment.total { wrong.insert(total) }
         }
         guard wrong.count >= 3 else { continue }
-        let choices = (Array(wrong).shuffled(using: &rng).prefix(3) + [payment.total]).sorted()
+        let choices = (wrong.sorted().shuffled(using: &rng).prefix(3) + [payment.total]).sorted()
         return ScoreDrill(
-            hand: hand, winTile: winTile, winType: winType, isDealer: isDealer, seatWind: seatWind,
+            hand: hand, melds: melds, winTile: winTile, winType: winType, isDealer: isDealer, seatWind: seatWind,
             riichi: riichi, doraCount: dora, evaluation: eval, fuParts: fuBreakdown(eval),
             payment: payment, choices: choices
         )
-    }
-}
-
-// MARK: - Progress
-
-/// Lesson completion and drill accuracy, kept on this device only.
-final class AcademyProgress: ObservableObject {
-    struct DrillStats: Codable, Equatable {
-        var answered = 0
-        var correct = 0
-        var streak = 0
-        var bestStreak = 0
-    }
-
-    private let defaults: UserDefaults
-    private let lessonsKey = "ividimahjong-academy-lessons"
-    private func statsKey(_ kind: DrillKind) -> String { "ividimahjong-academy-drill-\(kind.rawValue)" }
-
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-    }
-
-    var completedLessons: Set<String> {
-        Set(defaults.stringArray(forKey: lessonsKey) ?? [])
-    }
-
-    func markLessonDone(_ id: String) {
-        objectWillChange.send()
-        defaults.set(Array(completedLessons.union([id])).sorted(), forKey: lessonsKey)
-    }
-
-    func stats(_ kind: DrillKind) -> DrillStats {
-        guard let data = defaults.data(forKey: statsKey(kind)),
-              let stats = try? JSONDecoder().decode(DrillStats.self, from: data) else { return DrillStats() }
-        return stats
-    }
-
-    func record(_ kind: DrillKind, correct: Bool) {
-        objectWillChange.send()
-        var s = stats(kind)
-        s.answered += 1
-        if correct {
-            s.correct += 1
-            s.streak += 1
-            s.bestStreak = max(s.bestStreak, s.streak)
-        } else {
-            s.streak = 0
-        }
-        defaults.set(try? JSONEncoder().encode(s), forKey: statsKey(kind))
     }
 }

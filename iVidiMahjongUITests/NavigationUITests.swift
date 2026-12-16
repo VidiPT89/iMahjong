@@ -11,37 +11,65 @@ final class NavigationUITests: XCTestCase {
     func testMainScreensInEnglish() { walkMainScreens(lang: "en") }
     func testMainScreensInPortuguese() { walkMainScreens(lang: "pt") }
 
+    #if os(iOS)
+    /// The hand and the coach must stay on screen when the phone is on its side.
+    func testRiichiTableInLandscape() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ividimahjong-lang", "pt", "-ividimahjong-coach", "YES", "-ividimahjong-debug-reset", "YES", "-ividimahjong-debug-screen", "coach"]
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        let hand = app.buttons.matching(identifier: "handTile")
+        XCTAssertTrue(hand.firstMatch.waitForExistence(timeout: 10))
+        playSomeRiichiTurns(app, en: false)
+        XCTAssertTrue(hand.element(boundBy: 0).isHittable)
+        XCTAssertTrue(hand.element(boundBy: hand.count - 1).isHittable)
+        snapshot("14-landscape", "pt")
+    }
+    #endif
+
     private func walkMainScreens(lang: String) {
         let en = lang == "en"
         let app = XCUIApplication()
-        app.launchArguments = ["-ividimahjong-lang", lang, "-ividimahjong-difficulty", "medium", "-ividimahjong-coach", "YES"]
+        app.launchArguments = ["-ividimahjong-lang", lang, "-ividimahjong-difficulty", "medium", "-ividimahjong-coach", "YES", "-ividimahjong-debug-reset", "YES"]
         app.launch()
 
-        let academy = app.buttons["academy"]
-        XCTAssertTrue(academy.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["academy"].waitForExistence(timeout: 10))
         snapshot("1-menu", lang)
 
-        academy.press()
+        // The five questions of the day, right or wrong, end in a result.
+        app.buttons["daily"].press()
+        for question in 1...5 {
+            answerCurrentQuestion(app)
+            if question == 2 { snapshot("9-path", lang) }
+            if question == 3 { snapshot("10-yaku", lang) }
+            if question == 4 { snapshot("11-safety", lang) }
+            reach(app.buttons["next-question"], in: app).press()
+        }
+        XCTAssertTrue(app.staticTexts["daily-result"].waitForExistence(timeout: 5))
+        snapshot("12-daily", lang)
+        app.buttons["back"].press()
+
         let waitsDrill = app.buttons["drill-waits"]
         XCTAssertTrue(app.buttons["lesson-tiles"].waitForExistence(timeout: 5))
         snapshot("2-academy", lang)
 
-        app.buttons["lesson-waits"].press()
+        reach(app.buttons["lesson-waits"], in: app).press()
         sleep(1)
         snapshot("3-lesson", lang)
         app.buttons["back"].press()
 
-        waitsDrill.press()
+        reach(waitsDrill, in: app).press()
         let choices = app.buttons.matching(identifier: "wait-choice")
         XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: 5))
         choices.element(boundBy: 0).press()
         choices.element(boundBy: 2).press()
-        app.buttons["check"].press()
+        reach(app.buttons["check"], in: app).press()
         sleep(1)
         snapshot("4-waits", lang)
         app.buttons["back"].press()
 
-        app.buttons["drill-discard"].press()
+        reach(app.buttons["drill-discard"], in: app).press()
         let tiles = app.buttons.matching(identifier: "drill-tile")
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 5))
         tiles.element(boundBy: tiles.count - 1).press()
@@ -49,30 +77,45 @@ final class NavigationUITests: XCTestCase {
         snapshot("5-discard", lang)
         app.buttons["back"].press()
 
-        app.buttons["drill-score"].press()
+        reach(app.buttons["drill-score"], in: app).press()
         let answers = app.buttons.matching(identifier: "score-choice")
         XCTAssertTrue(answers.firstMatch.waitForExistence(timeout: 5))
         answers.element(boundBy: 1).press()
         sleep(1)
         snapshot("6-score", lang)
         app.buttons["back"].press()
-        XCTAssertTrue(app.buttons["drill-score"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["lesson-tiles"].waitForExistence(timeout: 5))
         app.buttons["back"].press()
 
         XCTAssertTrue(app.buttons["riichiTable"].waitForExistence(timeout: 5))
         sleep(1) // let the screen transition settle before tapping
         app.buttons["riichiTable"].press()
-        let start = app.buttons[en ? "Start Match" : "Começar Partida"]
+        let start = app.buttons["startMatch"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         start.press()
         playSomeRiichiTurns(app, en: en)
         snapshot("7-coached-table", lang)
-        app.buttons["back"].press()
+        // Leaving keeps the match: the same hand is there when coming back.
+        leaveTable(app, en: en)
+        let resume = app.buttons["continueMatch"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        snapshot("13-setup", lang)
+        resume.press()
+        XCTAssertTrue(app.buttons.matching(identifier: "handTile").firstMatch.waitForExistence(timeout: 5))
+        app.terminate()
+        app.launchArguments.removeLast(2)
+        app.launch()
+        let fromMenu = app.buttons["continueRiichi"]
+        XCTAssertTrue(fromMenu.waitForExistence(timeout: 5), "the match survives closing the app")
+        fromMenu.press()
+        XCTAssertTrue(app.buttons.matching(identifier: "handTile").firstMatch.waitForExistence(timeout: 5))
+        leaveTable(app, en: en)
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
         app.buttons[en ? "Back" : "Voltar"].press()
 
         XCTAssertTrue(app.buttons["solitaire"].waitForExistence(timeout: 5))
         sleep(1)
-        app.buttons["solitaire"].press()
+        reach(app.buttons["solitaire"], in: app).press()
         let hint = app.buttons[en ? "Hint" : "Dica"]
         XCTAssertTrue(hint.waitForExistence(timeout: 20))
         sleep(2) // let the deal animation finish
@@ -80,19 +123,64 @@ final class NavigationUITests: XCTestCase {
         app.buttons["back"].press()
     }
 
+    /// Answers whichever kind of question is on screen.
+    private func answerCurrentQuestion(_ app: XCUIApplication) {
+        let waits = app.buttons.matching(identifier: "wait-choice"), tiles = app.buttons.matching(identifier: "drill-tile")
+        let yaku = app.buttons["yaku-yes"], score = app.buttons.matching(identifier: "score-choice")
+        let deadline = Date().addingTimeInterval(8)
+        while Date() < deadline {
+            if waits.firstMatch.exists {
+                waits.firstMatch.press()
+                reach(app.buttons["check"], in: app).press()
+                return
+            }
+            if yaku.exists { return reach(yaku, in: app).press() }
+            if score.firstMatch.exists { return reach(score.firstMatch, in: app).press() }
+            if tiles.firstMatch.exists { return tiles.firstMatch.press() }
+            usleep(200_000)
+        }
+        XCTFail("no question on screen")
+    }
+
+    /// Scrolls down until the element can be pressed.
+    private func reach(_ element: XCUIElement, in app: XCUIApplication) -> XCUIElement {
+        XCTAssertTrue(element.waitForExistence(timeout: 5))
+        for _ in 0..<8 where !element.isHittable {
+            #if os(macOS)
+            app.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -250)
+            #else
+            app.swipeUp()
+            #endif
+        }
+        return element
+    }
+
     /// Discards the right-most tile for a few turns (passing on any call offer) so the
     /// table shows rivers rather than an empty opening position.
-    private func playSomeRiichiTurns(_ app: XCUIApplication, en: Bool) {
+    private func playSomeRiichiTurns(_ app: XCUIApplication, en: Bool, turns: Int = 7) {
         let yourTurn = app.staticTexts[en ? "Your turn — tap a tile to discard." : "A tua vez — toca numa ficha para descartar."]
         let pass = app.buttons[en ? "Pass" : "Passar"]
-        for _ in 0..<7 {
+        let nextHand = app.buttons[en ? "Next Hand" : "Próxima Mão"]
+        for _ in 0..<turns {
             if pass.exists { pass.press() }
+            if nextHand.exists { nextHand.press() }
             guard yourTurn.waitForExistence(timeout: 8) else { continue }
             let hand = app.buttons.matching(identifier: "handTile")
             hand.element(boundBy: hand.count - 1).press()
         }
         _ = yourTurn.waitForExistence(timeout: 8)
         if pass.exists { pass.press() }
+    }
+
+    /// The deal is random: a call on offer or a finished hand can cover the back button, so
+    /// answer those first.
+    private func leaveTable(_ app: XCUIApplication, en: Bool) {
+        let back = app.buttons["back"], resume = app.buttons["continueMatch"]
+        let covers = [app.buttons[en ? "Pass" : "Passar"], app.buttons[en ? "Next Hand" : "Próxima Mão"]]
+        for _ in 0..<15 where !resume.exists {
+            if let cover = covers.first(where: \.exists) { cover.press() } else if back.isHittable { back.press() }
+            _ = resume.waitForExistence(timeout: 2)
+        }
     }
 
     private func snapshot(_ name: String, _ lang: String) {

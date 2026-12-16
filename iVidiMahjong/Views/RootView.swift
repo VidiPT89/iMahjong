@@ -3,7 +3,7 @@ import SwiftUI
 enum AppScreen {
     case splash, menu, howToPlay, game, levelSelect
     case traditionalSetup, traditionalTable
-    case academy, lesson(Int), drill(DrillKind)
+    case academy, lesson(Int), drill(DrillSession)
 }
 
 final class DifficultyStore: ObservableObject {
@@ -28,6 +28,8 @@ struct RootView: View {
     @State private var hasSave = SaveStore.hasSave()
     @State private var humanSeats: [Bool] = [true, false, false, false]
     @State private var localMatch: LocalMatch?
+    @State private var hasMatch = MatchStore.standard.load() != nil
+    @AppStorage("ividimahjong-bot-level") private var botLevel: BotLevel = .normal
     @StateObject private var progress = AcademyProgress()
 
     var body: some View {
@@ -45,14 +47,18 @@ struct RootView: View {
                     onHowToPlay: { withAnimation(Theme.ease) { screen = .howToPlay } },
                     onTraditionalMode: { withAnimation(Theme.ease) { screen = .traditionalSetup } },
                     onAcademy: { withAnimation(Theme.ease) { screen = .academy } },
-                    lessonsDone: progress.completedLessons.count
+                    lessonsDone: progress.completedLessons.count,
+                    hasMatch: hasMatch,
+                    dailyDone: progress.dailyResults(DailyChallenge.day()).count == DailyChallenge.questions(for: DailyChallenge.day()).count,
+                    onContinueMatch: { continueMatch() },
+                    onDaily: { withAnimation(Theme.ease) { screen = .drill(.daily) } }
                 )
             case .academy:
                 AcademyView(
                     progress: progress,
                     onBack: { withAnimation(Theme.ease) { screen = .menu } },
                     onLesson: { i in withAnimation(Theme.ease) { screen = .lesson(i) } },
-                    onDrill: { kind in withAnimation(Theme.ease) { screen = .drill(kind) } },
+                    onDrill: { session in withAnimation(Theme.ease) { screen = .drill(session) } },
                     onTable: { withAnimation(Theme.ease) { screen = .traditionalSetup } }
                 )
             case .lesson(let index):
@@ -62,9 +68,9 @@ struct RootView: View {
                     onNext: { i in withAnimation(Theme.ease) { screen = .lesson(i) } }
                 )
                 .id(index)
-            case .drill(let kind):
-                DrillView(progress: progress, kind: kind, onBack: { withAnimation(Theme.ease) { screen = .academy } })
-                    .id(kind)
+            case .drill(let session):
+                DrillView(progress: progress, session: session, onBack: { withAnimation(Theme.ease) { screen = .academy } })
+                    .id(session)
             case .howToPlay:
                 HowToPlayView(onClose: { withAnimation(Theme.ease) { screen = .menu } })
             case .levelSelect:
@@ -80,9 +86,12 @@ struct RootView: View {
             case .traditionalSetup:
                 TraditionalSetupView(
                     humanSeats: $humanSeats,
+                    botLevel: $botLevel,
+                    hasMatch: hasMatch,
                     onBack: { withAnimation(Theme.ease) { screen = .menu } },
+                    onContinue: { continueMatch() },
                     onStart: {
-                        let match = LocalMatch(isHuman: humanSeats)
+                        let match = LocalMatch(isHuman: humanSeats, botLevel: botLevel, store: .standard)
                         localMatch = match
                         match.startHand()
                         withAnimation(Theme.ease) { screen = .traditionalTable }
@@ -93,6 +102,7 @@ struct RootView: View {
                     TraditionalTableView(match: localMatch, onExit: {
                         localMatch.stop()
                         self.localMatch = nil
+                        hasMatch = MatchStore.standard.load() != nil
                         withAnimation(Theme.ease) { screen = .traditionalSetup }
                     })
                 }
@@ -106,7 +116,7 @@ struct RootView: View {
     }
 
     #if DEBUG
-    /// Debug builds only: `-ividimahjong-debug-screen <solitaire|levels|level1|riichi|coach|howto|academy|lesson3|waits|discard|score>`
+    /// Debug builds only: `-ividimahjong-debug-screen <solitaire|levels|level1|riichi|coach|howto|academy|lesson3|waits|discard|path|yaku|safety|score|daily|setup>`
     /// opens that screen directly, so store screenshots can be captured on the Mac without
     /// UI automation. Riichi runs with four bots so the table fills up on its own.
     private func openDebugScreen() {
@@ -118,9 +128,14 @@ struct RootView: View {
         case "howto": screen = .howToPlay
         case "academy": screen = .academy
         case "lesson3": screen = .lesson(2)
-        case "waits": screen = .drill(.waits)
-        case "discard": screen = .drill(.discard)
-        case "score": screen = .drill(.score)
+        case "waits": screen = .drill(.practice(.waits))
+        case "discard": screen = .drill(.practice(.discard))
+        case "score": screen = .drill(.practice(.score))
+        case "path": screen = .drill(.practice(.path))
+        case "yaku": screen = .drill(.practice(.yaku))
+        case "safety": screen = .drill(.practice(.safety))
+        case "daily": screen = .drill(.daily)
+        case "setup": screen = .traditionalSetup
         case "riichi", "coach":
             let match = LocalMatch(isHuman: [debugScreen == "coach", false, false, false])
             localMatch = match
@@ -147,6 +162,17 @@ struct RootView: View {
         SaveStore.clear()
         hasSave = false
         withAnimation(Theme.ease) { screen = .game }
+    }
+
+    private func continueMatch() {
+        guard let save = MatchStore.standard.load() else {
+            hasMatch = false
+            return
+        }
+        let match = LocalMatch(restoring: save, store: .standard)
+        localMatch = match
+        match.resume()
+        withAnimation(Theme.ease) { screen = .traditionalTable }
     }
 
     private func continueGame() {

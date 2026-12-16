@@ -5,6 +5,7 @@ struct TraditionalTableView: View {
     @ObservedObject var match: LocalMatch
     let onExit: () -> Void
 
+    @AppStorage("ividimahjong-coach") private var coachEnabled = true
     @State private var handResult: HandResult?
     @State private var showMatchEnd = false
     /// Pass-and-play privacy: the human seat whose hand is currently uncovered. With more
@@ -14,7 +15,13 @@ struct TraditionalTableView: View {
     /// Table width, so rivers and melds grow on iPad and Mac instead of staying phone-sized.
     @State private var tableWidth: CGFloat = 390
 
-    private var chipScale: CGFloat { min(max(tableWidth / 430, 1), 1.8) }
+    @State private var tableHeight: CGFloat = 800
+
+    /// A phone on its side: the seats go side by side and the hand gets smaller, so every
+    /// river stays in view above it.
+    private var isShort: Bool { tableHeight < 500 }
+    private var chipScale: CGFloat { isShort ? 1 : min(max(tableWidth / 430, 1), 1.8) }
+    private var maxHandTile: CGFloat { isShort ? 46 : 64 }
 
     private var needsHandoff: Bool {
         match.isHuman.filter { $0 }.count > 1 && revealedSeat != displaySeat
@@ -41,8 +48,8 @@ struct TraditionalTableView: View {
             }
             .background(GeometryReader { geo in
                 Color.clear
-                    .onAppear { tableWidth = geo.size.width }
-                    .onChange(of: geo.size.width) { tableWidth = $0 }
+                    .onAppear { tableWidth = geo.size.width; tableHeight = geo.size.height }
+                    .onChange(of: geo.size) { tableWidth = $0.width; tableHeight = $0.height }
             })
 
             if match.awaitingHumanReaction, match.pendingHumanSeats.contains(displaySeat) {
@@ -68,10 +75,16 @@ struct TraditionalTableView: View {
                 MatchEndModal(loc: loc, points: match.points, onDone: onExit)
             }
         }
-        .onChange(of: match.lastEvent.map(eventKey)) { _ in
-            if case .handEnd(let result) = match.lastEvent { handResult = result }
-            if case .matchEnd = match.lastEvent { showMatchEnd = true }
-        }
+        // The table has to show four seats at once: let text grow, but not without limit.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .onChange(of: match.lastEvent.map(eventKey)) { _ in showResults() }
+        // A restored match can reach its result before this view is on screen.
+        .onAppear(perform: showResults)
+    }
+
+    private func showResults() {
+        if case .handEnd(let result) = match.lastEvent { handResult = result }
+        if case .matchEnd = match.lastEvent { showMatchEnd = true }
     }
 
     private func eventKey(_ e: MatchEvent) -> Int {
@@ -105,20 +118,20 @@ struct TraditionalTableView: View {
                     Text("· \(loc.t("wallLeft")): \(match.engine.liveWall.count)")
                 }
             }
-            .font(.system(size: 10, weight: .medium, design: .rounded))
+            .rounded(10, .medium)
             .foregroundColor(Theme.textDim)
 
             Spacer()
 
             // Fixed width keeps the round info centered whether or not sticks are shown.
             Text(match.riichiSticksOnTable > 0 ? "\(loc.t("riichiSticksLabel")): \(match.riichiSticksOnTable)" : "")
-                .font(.system(size: 10, weight: .medium, design: .rounded))
+                .rounded(10, .medium)
                 .foregroundColor(Theme.accent)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 90, alignment: .trailing)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.vertical, isShort ? 2 : 10)
         .background(Theme.bgPanel.opacity(0.6))
     }
 
@@ -126,13 +139,14 @@ struct TraditionalTableView: View {
 
     private var opponentsRow: some View {
         let order = [1, 2, 3].map { (displaySeat + $0) % 4 }
-        return VStack(spacing: 6) {
+        let layout = isShort ? AnyLayout(HStackLayout(alignment: .top, spacing: 6)) : AnyLayout(VStackLayout(spacing: 6))
+        return layout {
             ForEach(order, id: \.self) { seatIndex in
                 OpponentPanel(loc: loc, match: match, seatIndex: seatIndex, isActive: match.engine.currentSeat == seatIndex, chipWidth: 16 * chipScale)
             }
         }
         .padding(.horizontal, 10)
-        .padding(.top, 8)
+        .padding(.top, isShort ? 4 : 8)
     }
 
     // MARK: - Human panel
@@ -141,22 +155,29 @@ struct TraditionalTableView: View {
         let seat = match.engine.seats[displaySeat]
         let isMyDiscardTurn = match.engine.currentSeat == displaySeat && match.engine.phase == .discard && match.isHuman[displaySeat]
 
-        return VStack(spacing: 8) {
+        return VStack(spacing: isShort ? 4 : 8) {
             HStack(spacing: 8) {
                 Text(loc.t(windLabelKey(seat.wind)))
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .rounded(13, .bold)
                     .foregroundColor(Theme.accent)
                 Text("\(loc.t("pointsLabel")): \(seat.points)")
-                    .font(.system(size: 12, design: .rounded))
+                    .rounded(12)
                     .foregroundColor(Theme.textDim)
                 if seat.riichi {
                     Text(loc.t("riichiBtn"))
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .rounded(10, .bold)
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Capsule().fill(Theme.accent))
                         .foregroundColor(Theme.bg)
                 }
-                Spacer()
+                if isShort && !seat.discards.isEmpty {
+                    DiscardGrid(tiles: seat.discards, chipWidth: 18)
+                } else {
+                    Spacer()
+                }
+                if isShort {
+                    Text(turnHintText()).rounded(12, .medium).foregroundColor(Theme.accent)
+                }
             }
             .padding(.horizontal, 12)
 
@@ -174,7 +195,7 @@ struct TraditionalTableView: View {
                 .padding(.horizontal, 12)
             }
 
-            if !seat.discards.isEmpty {
+            if !isShort && !seat.discards.isEmpty {
                 DiscardGrid(tiles: seat.discards, chipWidth: 18 * chipScale)
                     .padding(.horizontal, 12)
             }
@@ -183,17 +204,19 @@ struct TraditionalTableView: View {
                 CoachStrip(match: match, seatIndex: displaySeat, isMyDiscardTurn: isMyDiscardTurn)
             }
 
-            Text(turnHintText())
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundColor(Theme.accent)
-                .frame(minHeight: 16)
+            if !isShort {
+                Text(turnHintText())
+                    .rounded(12, .medium)
+                    .foregroundColor(Theme.accent)
+                    .frame(minHeight: 16)
+            }
 
             handRow(seat: seat, isMyDiscardTurn: isMyDiscardTurn)
 
             actionButtons(seat: seat)
-                .padding(.bottom, 10)
+                .padding(.bottom, isShort ? 2 : 10)
         }
-        .padding(.top, 10)
+        .padding(.top, isShort ? 4 : 10)
         .background(Theme.bgPanel.ignoresSafeArea(edges: .bottom))
     }
 
@@ -206,7 +229,7 @@ struct TraditionalTableView: View {
         return GeometryReader { geo in
             let spacing: CGFloat = 3
             let count = CGFloat(max(seat.hand.count, 14))
-            let tileW = min(64, (geo.size.width - 24 - spacing * (count - 1)) / count)
+            let tileW = min(maxHandTile, (geo.size.width - 24 - spacing * (count - 1)) / count)
             HStack(spacing: spacing) {
                 ForEach(Array(seat.hand.enumerated()), id: \.offset) { index, tile in
                     let enabled = isMyDiscardTurn && legal.contains(tile)
@@ -223,7 +246,7 @@ struct TraditionalTableView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .frame(height: min(64, (tableWidth - 24 - 3 * 13) / 14) * 1.36 + 4)
+        .frame(height: min(maxHandTile, (tableWidth - 24 - 3 * 13) / 14) * 1.36 + 4)
     }
 
     private func turnHintText() -> String {
@@ -255,7 +278,7 @@ struct TraditionalTableView: View {
 
     private func actionButton(_ label: String, action: @escaping () -> Void) -> some View {
         Button(label, action: action)
-            .font(.system(size: 13, weight: .bold, design: .rounded))
+            .rounded(13, .bold)
             .foregroundColor(Theme.bg)
             .padding(.horizontal, 16).padding(.vertical, 8)
             .background(Capsule().fill(Theme.accent))
@@ -268,13 +291,13 @@ struct TraditionalTableView: View {
             Theme.bg.ignoresSafeArea()
             VStack(spacing: 16) {
                 Image(systemName: "hand.raised.fill")
-                    .font(.system(size: 36, design: .rounded))
+                    .rounded(36)
                     .foregroundColor(Theme.accent)
                 Text(loc.t("handoffTitle"))
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .rounded(22, .bold)
                     .foregroundColor(Theme.text)
                 Text(loc.t("handoffBody").replacingOccurrences(of: "{seat}", with: loc.t(windLabelKey(match.engine.seats[displaySeat].wind))))
-                    .font(.system(size: 15, design: .rounded))
+                    .rounded(15)
                     .foregroundColor(Theme.textDim)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
@@ -291,11 +314,19 @@ struct TraditionalTableView: View {
         let tile = match.engine.lastDiscard?.tile ?? ""
         return ZStack {
             Color.black.opacity(0.55).ignoresSafeArea()
-            VStack(spacing: 14) {
+            FittingScroll { VStack(spacing: 14) {
                 TileFaceView(typeId: tile)
                     .frame(width: 44, height: 60)
                     .background(RoundedRectangle(cornerRadius: 6).fill(Theme.tileFace))
                     .accessibilityLabel(tileAccessibilityName(tile, loc))
+
+                if coachEnabled {
+                    Label(callAdviceLine(match.engine, seat: displaySeat, options: opts, loc: loc).text, systemImage: "graduationcap.fill")
+                        .rounded(13, .medium).foregroundColor(Theme.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 340)
+                        .accessibilityIdentifier("call-advice")
+                }
 
                 VStack(spacing: 10) {
                     if opts.ron {
@@ -321,7 +352,20 @@ struct TraditionalTableView: View {
             }
             .padding(24)
             .background(RoundedRectangle(cornerRadius: 16).fill(Theme.bgPanel).overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.borderStrong, lineWidth: 1)))
-            .padding(32)
+            .padding(isShort ? 8 : 32) }
+        }
+    }
+}
+
+/// Centres its content, and scrolls it when the screen is too short, so the buttons of a
+/// modal can always be reached.
+private struct FittingScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content.frame(maxWidth: .infinity) }
         }
     }
 }
@@ -338,14 +382,14 @@ private struct OpponentPanel: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(loc.t(windLabelKey(seat.wind)))
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .rounded(12, .bold)
                     .foregroundColor(Theme.accent)
                 if seat.riichi {
                     Circle().fill(Theme.accent).frame(width: 6, height: 6)
                 }
                 Spacer()
                 Text("\(seat.points)")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .rounded(12, .bold)
                     .foregroundColor(Theme.text)
             }
             if !seat.melds.isEmpty {
@@ -390,19 +434,19 @@ private struct HandResultModal: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.6).ignoresSafeArea()
-            VStack(spacing: 12) {
+            FittingScroll { VStack(spacing: 12) {
                 Text(title)
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .rounded(22, .bold)
                     .foregroundColor(Theme.text)
 
                 ForEach(winEntries, id: \.seat) { entry in
                     VStack(spacing: 4) {
                         Text("\(loc.t(windLabelKey(match.engine.seats[entry.seat].wind))) — \(loc.t("hanLabel")) \(entry.win.han) / \(loc.t("fuLabel")) \(entry.win.fu)")
-                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .rounded(13, .semibold)
                             .foregroundColor(Theme.accent)
                         YakuExplanationList(yakuList: entry.win.yakuList, lang: loc.lang)
                         Text("\(loc.t("totalPoints")): \(entry.win.total)")
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .rounded(13, .bold)
                             .foregroundColor(Theme.text)
                     }
                     .padding(.top, 4)
@@ -410,7 +454,7 @@ private struct HandResultModal: View {
 
                 if case .exhaustive = result.kind {
                     Text("\(loc.t("tenpaiLabel")): \(result.tenpaiSeats.count)")
-                        .font(.system(size: 13, design: .rounded))
+                        .rounded(13)
                         .foregroundColor(Theme.textDim)
                 }
 
@@ -421,7 +465,7 @@ private struct HandResultModal: View {
             .padding(26)
             .frame(maxWidth: 360)
             .background(RoundedRectangle(cornerRadius: 18).fill(Theme.bgPanel).overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.borderStrong, lineWidth: 1)))
-            .padding(24)
+            .padding(24) }
         }
     }
 
@@ -450,18 +494,18 @@ private struct MatchEndModal: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.6).ignoresSafeArea()
-            VStack(spacing: 12) {
-                Text(loc.t("matchEndTitle")).font(.system(size: 22, weight: .bold, design: .rounded)).foregroundColor(Theme.text)
-                Text(loc.t("finalStandings")).font(.system(size: 13, design: .rounded)).foregroundColor(Theme.textDim)
+            FittingScroll { VStack(spacing: 12) {
+                Text(loc.t("matchEndTitle")).rounded(22, .bold).foregroundColor(Theme.text)
+                Text(loc.t("finalStandings")).rounded(13).foregroundColor(Theme.textDim)
 
                 ForEach(rankedSeats, id: \.seat) { entry in
                     HStack {
                         Text(loc.t(windLabelKey(["wE", "wS", "wW", "wN"][entry.seat])))
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .rounded(14, .bold)
                             .foregroundColor(Theme.text)
                         Spacer()
                         Text("\(entry.points)")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .rounded(14, .bold)
                             .foregroundColor(Theme.accent)
                     }
                     .padding(.horizontal, 20)
@@ -473,7 +517,7 @@ private struct MatchEndModal: View {
             }
             .padding(26)
             .frame(maxWidth: 340)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Theme.bgPanel).overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.borderStrong, lineWidth: 1)))
+            .background(RoundedRectangle(cornerRadius: 18).fill(Theme.bgPanel).overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.borderStrong, lineWidth: 1))) }
         }
     }
 

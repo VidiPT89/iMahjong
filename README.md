@@ -4,8 +4,10 @@ Native SwiftUI iVidiMahjong for iPhone, iPad and Mac. Requires iOS/iPadOS 16+ or
 
 - Solitaire: three difficulties, solvable initial deals and reshuffles, hints, undo, autosave, paused timer and local records.
 - Levels: 15 increasingly large boards, with progression saved on this device.
-- Riichi: 0–4 human seats on one device with a private handoff screen between players, bots for the other seats, and an East round with dealer repeats.
-- European Portuguese and English, sound toggle, native tile rendering.
+- Riichi Academy: 11 short lessons and six endless drills (waits, way to tenpai, best discard, yaku, safe discards and scoring with closed or open hands), a five-question daily challenge with a streak, and a review list of missed questions.
+- Riichi table: 0–4 human seats on one device with a private handoff screen between players, bots in three levels for the other seats, and an East round with dealer repeats. The match is saved after every move.
+- Table coach: suggests a discard and says why at any distance from tenpai, advises on chi/pon, warns about furiten and hands with no yaku, and plays safe against a riichi. It uses only what that player can see.
+- European Portuguese and English, sound toggle, native tile rendering, text that follows the system size setting.
 
 Everything runs on the device: no account, no server and no data collection.
 
@@ -26,7 +28,7 @@ xcodebuild -project iVidiMahjong.xcodeproj -scheme iVidiMahjong-iOS \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-UI tests (`iVidiMahjongUITests` on iOS, `iVidiMahjongMacUITests` on the Mac) walk the main screens; with `TEST_RUNNER_STORE_SHOTS=1` they keep a screenshot per screen. The Mac runner needs UI automation enabled on that machine. Debug builds also accept `-ividimahjong-debug-screen solitaire|levels|level1|riichi|howto` to open a screen directly.
+UI tests (`iVidiMahjongUITests` on iOS, `iVidiMahjongMacUITests` on the Mac) walk the main screens; with `TEST_RUNNER_STORE_SHOTS=1` they keep a screenshot per screen. The Mac runner needs UI automation enabled on that machine. Debug builds also accept `-ividimahjong-debug-screen solitaire|levels|level1|riichi|coach|howto|academy|lesson3|waits|discard|path|yaku|safety|score|daily|setup` to open a screen directly, and `-ividimahjong-debug-reset YES` to start with no saved data.
 
 ## Rules and limits
 
@@ -44,6 +46,6 @@ The remote repository was originally `VidiPT89/iMahjong`. Its GitHub rename and 
 
 ## Verification
 
-See [the 2026-10-29 audit](docs/2026-10-29-audit.md) for fixes, evidence and remaining checks. Passing core tests does not replace testing the native interface on devices.
+See [the 1.1 notes](docs/2026-12-16-version-1.1.md) for the latest changes and [the 2026-10-29 audit](docs/2026-10-29-audit.md) for earlier fixes, evidence and remaining checks. Passing core tests does not replace testing the native interface on devices.
 
 Developed by David Arsénio Martins (Vidi), [ividi.dev](https://ividi.dev).

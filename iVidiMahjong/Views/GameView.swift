@@ -74,7 +74,7 @@ struct GameView: View {
                 ).zIndex(600)
             case .nextLevel:
                 ModalOverlay {
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 44, design: .rounded)).foregroundColor(Theme.accent)
+                    Image(systemName: "checkmark.circle.fill").rounded(44).foregroundColor(Theme.accent)
                     Text(loc.lang == .pt ? "Nível concluído" : "Level complete")
                         .font(.system(.title2, design: .rounded, weight: .bold)).foregroundColor(Theme.text)
                     Button(loc.lang == .pt ? "Próximo nível" : "Next level") {
@@ -171,7 +171,7 @@ struct GameView: View {
     private func actionIcon(_ systemName: String, tip: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 5) {
-                Image(systemName: systemName).font(.system(size: 18, weight: .medium, design: .rounded))
+                Image(systemName: systemName).rounded(18, .medium)
                 Text(tip).font(.system(.caption, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
             }.foregroundColor(Theme.text).frame(maxWidth: .infinity).frame(minHeight: 52)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Theme.bgPanel2))

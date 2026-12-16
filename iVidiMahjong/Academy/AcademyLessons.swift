@@ -215,6 +215,77 @@ let ACADEMY_LESSONS: [Lesson] = [
                            "30 × 2^5 = 960 base; × 4 = 3840, rounded up to the hundred = 3900.")
         )
     ),
+    Lesson(
+        id: "path",
+        title: B("O caminho para tenpai", "The way to tenpai"),
+        paragraphs: [
+            B("Shanten é o número de fichas úteis que te faltam para chegar a tenpai. A 0 estás em tenpai; a 1 falta-te uma ficha útil para lá chegar.",
+              "Shanten is how many useful tiles you still need to reach tenpai. At 0 you are tenpai; at 1 you need one more useful tile to get there."),
+            B("Em cada vez, escolhe o descarte que mantém o shanten mais baixo e deixa mais fichas úteis por sair. Conta as cópias que ainda não viste, não só os tipos.",
+              "Each turn, pick the discard that keeps the lowest shanten and leaves the most useful tiles to come. Count the copies you haven't seen, not just the kinds."),
+            B("Larga primeiro as fichas isoladas: ventos que não valem nada para ti, depois 1 e 9 soltos. Guarda os pares de fichas seguidas do meio (4-5, 5-6), que aceitam fichas dos dois lados.",
+              "Drop isolated tiles first: winds that are worth nothing to you, then loose 1s and 9s. Keep middle two-in-a-row shapes (4-5, 5-6), which accept tiles on both sides."),
+        ],
+        examples: [
+            LessonExample(caption: B("A 1 de tenpai: larga o Norte e serve 6 ou 9 de Círculos, 3 ou 6 de Bambus", "1 from tenpai: drop North, then 6 or 9 Circles, 3 or 6 Bamboo all help"),
+                          tiles: ["m1", "m2", "m3", "m5", "m6", "m7", "p7", "p8", "s4", "s5", "wE", "wE", "m9", "wN"]),
+        ],
+        quiz: LessonQuiz(
+            question: B("Qual destas formas aceita mais fichas?", "Which of these shapes accepts the most tiles?"),
+            options: [(nil, ["p1", "p2"]), (nil, ["p4", "p6"]), (nil, ["p5", "p6"]), (nil, ["p9", "p9"])],
+            answer: 2,
+            explanation: B("5-6 aceita 4 e 7: até 8 fichas. 1-2 só aceita o 3, 4-6 só aceita o 5, e o par só aceita as outras duas cópias do 9.",
+                           "5-6 accepts 4 and 7: up to 8 tiles. 1-2 only takes the 3, 4-6 only takes the 5, and the pair only takes the other two 9s.")
+        )
+    ),
+    Lesson(
+        id: "calls",
+        title: B("Quando chamar", "When to call"),
+        paragraphs: [
+            B("Chamar (Chi, Pon) acelera a mão, mas abre-a: deixas de poder declarar Riichi e perdes Menzen Tsumo, Pinfu e Iipeiko.",
+              "Calling (Chi, Pon) speeds the hand up but opens it: you can no longer declare Riichi and you lose Menzen Tsumo, Pinfu and Iipeiko."),
+            B("Antes de chamares, responde a duas perguntas: fico mais perto de tenpai? E que yaku vai ter a mão aberta? Se falhar uma delas, passa.",
+              "Before calling, answer two questions: does it bring me closer to tenpai? And which yaku will the open hand have? If either fails, pass."),
+            B("Os yaku mais fiáveis para mãos abertas: trinca de dragão ou do teu vento (Yakuhai), só simples (Tanyao), um só naipe com honras (Honitsu) e só trincas (Toitoi).",
+              "The most reliable yaku for open hands: a triplet of dragons or your wind (Yakuhai), simples only (Tanyao), one suit plus honors (Honitsu) and triplets only (Toitoi)."),
+        ],
+        examples: [
+            LessonExample(caption: B("Par de dragão: um Pon já te dá o yaku", "Dragon pair: one Pon already gives you the yaku"), tiles: ["dR", "dR"]),
+            LessonExample(caption: B("Só simples: abrir mantém o Tanyao", "Simples only: opening keeps Tanyao"),
+                          tiles: ["m3", "m4", "m5", "p2", "p3", "p6", "p7", "s4", "s4", "s6", "s7", "s8", "p5"]),
+        ],
+        quiz: LessonQuiz(
+            question: B("Tens um par de cada. Que Pon te dá sempre um yaku?", "You hold a pair of each. Which Pon always gives you a yaku?"),
+            options: [(nil, ["m9", "m9"]), (nil, ["dG", "dG"]), (nil, ["p5", "p5"]), (nil, ["s1", "s1"])],
+            answer: 1,
+            explanation: B("Uma trinca de qualquer dragão é sempre Yakuhai. As outras trincas, sozinhas, não dão yaku.",
+                           "A triplet of any dragon is always Yakuhai. The other triplets give no yaku on their own.")
+        )
+    ),
+    Lesson(
+        id: "defence",
+        title: B("Defender contra um Riichi", "Defending against Riichi"),
+        paragraphs: [
+            B("No Ron só paga quem descartou. Se alguém declara Riichi e a tua mão ainda está longe, o melhor é desistir dela e largar só fichas seguras.",
+              "On a Ron only the discarder pays. If someone declares Riichi and your hand is still far away, give it up and discard only safe tiles."),
+            B("Totalmente seguras (genbutsu): as que esse jogador já descartou, por causa do furiten, e as que outros largaram depois do Riichi sem ele ganhar.",
+              "Completely safe (genbutsu): tiles that player has already discarded, because of furiten, and tiles others dropped after the Riichi without being won on."),
+            B("Suji: se ele descartou o 4, uma espera de dois lados já não pode apanhar o 1 nem o 7. É mais seguro, mas não garantido: ainda pode esperar por um par, pelo meio ou pela ponta.",
+              "Suji: if they discarded a 4, a two-sided wait can no longer catch the 1 or the 7. It's safer but not guaranteed: they may still wait on a pair, a middle or an edge tile."),
+            B("As mais perigosas são as do meio (4, 5 e 6) de um naipe que ele ainda não descartou.",
+              "The most dangerous are the middle tiles (4, 5 and 6) of a suit they haven't discarded."),
+        ],
+        examples: [
+            LessonExample(caption: B("Descartou o 4: o 1 e o 7 são suji", "They discarded the 4: 1 and 7 are suji"), tiles: ["p4", "p1", "p7"]),
+        ],
+        quiz: LessonQuiz(
+            question: B("O jogador em Riichi descartou o 5 de Caracteres. Qual destas é a mais segura?", "The player in Riichi discarded the 5 of Characters. Which of these is the safest?"),
+            options: [(nil, ["m5"]), (nil, ["m2"]), (nil, ["p5"]), (nil, ["m6"])],
+            answer: 0,
+            explanation: B("O próprio 5 é totalmente seguro, por furiten. O 2 é suji, mais seguro mas sem garantia. O 5 de Círculos e o 6 são fichas do meio por passar.",
+                           "The 5 itself is completely safe because of furiten. The 2 is suji: safer, no guarantee. The 5 of Circles and the 6 are live middle tiles.")
+        )
+    ),
 ]
 
 /// One-line explanations shown when a hand is won, keyed by the engine's yaku name.

@@ -26,6 +26,7 @@ func tileAccessibilityName(_ typeId: String, _ loc: Localization) -> String {
 
 /// Small read-only tile used for melds, discards, dora and call choices at the Riichi tables.
 struct MiniTileChip: View {
+    @EnvironmentObject private var loc: Localization
     let typeId: String
     var width: CGFloat = 22
 
@@ -34,6 +35,8 @@ struct MiniTileChip: View {
             .frame(width: width, height: width * 30 / 22)
             .background(RoundedRectangle(cornerRadius: 3).fill(Theme.tileFace))
             .overlay(RoundedRectangle(cornerRadius: 3).stroke(Theme.tileEdge, lineWidth: 0.5))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(tileAccessibilityName(typeId, loc))
     }
 }
 

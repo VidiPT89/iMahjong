@@ -106,7 +106,8 @@ final class AcademyTests: XCTestCase {
             let tiles = lesson.examples.flatMap(\.tiles) + lesson.quiz.options.flatMap(\.tiles)
             XCTAssertTrue(tiles.allSatisfy { STANDARD_TYPE_IDS.contains($0) }, lesson.id)
             XCTAssertTrue(lesson.quiz.options.indices.contains(lesson.quiz.answer), lesson.id)
-            for example in lesson.examples where example.tiles.count == 14 {
+            // The "path" example is a hand that still has to discard, not a win.
+            for example in lesson.examples where example.tiles.count == 14 && lesson.id != "path" {
                 XCTAssertTrue(checkWin(example.tiles, []).win, "\(lesson.id): \(example.tiles)")
             }
         }

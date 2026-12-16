@@ -60,10 +60,13 @@ struct TileRow: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .frame(height: rowHeight)
+        // As tall as the tiles really are once they shrink to fit.
+        .aspectRatio(fullWidth / (maxTile * 256 / 192 * 1.1), contentMode: .fit)
+        .frame(maxWidth: fullWidth)
+        .frame(maxWidth: .infinity)
     }
 
-    private var rowHeight: CGFloat { maxTile * 256 / 192 * 1.1 }
+    private var fullWidth: CGFloat { CGFloat(max(tiles.count, 1)) * (maxTile + 3) - 3 }
 }
 
 struct AcademyCard<Content: View>: View {
@@ -85,7 +88,7 @@ struct ScreenHeader: View {
         HStack {
             BackButton(action: onBack)
             Spacer()
-            Text(title).font(.system(size: 17, weight: .semibold, design: .rounded)).foregroundColor(Theme.text)
+            Text(title).rounded(17, .semibold).foregroundColor(Theme.text)
             Spacer()
             Color.clear.frame(width: 44, height: 44)
         }
@@ -97,8 +100,30 @@ struct SectionLabel: View {
     let text: String
 
     var body: some View {
-        Text(text).font(.system(size: 11, weight: .bold, design: .rounded)).tracking(1.5)
+        Text(text).rounded(11, .bold).tracking(1.5)
             .foregroundColor(Theme.accent).textCase(.uppercase)
+    }
+}
+
+/// A hand with its called groups underneath, as on the table.
+struct HandWithMelds: View {
+    @EnvironmentObject var loc: Localization
+    let hand: [String]
+    let melds: [Meld]
+    var outline: (Int) -> Color? = { _ in nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TileRow(tiles: hand, maxTile: 46, outline: outline)
+            if !melds.isEmpty {
+                HStack(spacing: 14) {
+                    Text(loc.lang == .pt ? "Chamadas" : "Called").rounded(12, .semibold).foregroundColor(Theme.textDim)
+                    ForEach(Array(melds.enumerated()), id: \.offset) { _, meld in
+                        HStack(spacing: 2) { ForEach(Array(meld.tiles.enumerated()), id: \.offset) { _, t in StudyTile(typeId: t, width: 28) } }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -111,9 +136,9 @@ struct YakuExplanationList: View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(Array(yakuList.enumerated()), id: \.offset) { _, yaku in
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("\(yakuDisplayName(yaku.name)) · \(yaku.han) han").font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundColor(Theme.text)
+                    Text("\(yakuDisplayName(yaku.name)) · \(yaku.han) han").rounded(13, .semibold).foregroundColor(Theme.text)
                     if let why = YAKU_EXPLANATIONS[yakuExplanationKey(yaku.name)] {
-                        Text(why(lang)).font(.system(size: 12, design: .rounded)).foregroundColor(Theme.textDim)
+                        Text(why(lang)).rounded(12).foregroundColor(Theme.textDim)
                     }
                 }
             }
@@ -127,6 +152,48 @@ func yakuDisplayName(_ name: String) -> String {
     guard name.hasPrefix("Yakuhai ("), name.hasSuffix(")") else { return name }
     let tile = String(name.dropFirst("Yakuhai (".count).dropLast())
     return "Yakuhai (\(tileAccessibilityName(tile, Localization.shared)))"
+}
+
+/// "em tenpai" / "a 2 de tenpai".
+func tenpaiDistance(_ shanten: Int, _ lang: Lang) -> String {
+    if shanten <= 0 { return lang == .pt ? "em tenpai" : "tenpai" }
+    return lang == .pt ? "a \(shanten) de tenpai" : "\(shanten) from tenpai"
+}
+
+func safetyReasonText(_ option: SafeDiscard, _ lang: Lang) -> String {
+    let pt = lang == .pt
+    switch option.reason {
+    case .alreadyPassed: return pt ? "totalmente segura: já passou" : "completely safe: it already passed"
+    case .deadHonor: return pt ? "honra quase esgotada" : "honor with almost no copies left"
+    case .honor: return pt ? "honra por passar: não serve para sequências" : "honor that hasn't passed: no run can use it"
+    case .suji: return pt ? "suji: sem espera de dois lados" : "suji: no two-sided wait"
+    case .edge: return pt ? "ponta por passar" : "terminal that hasn't passed"
+    case .live: return pt ? "perigosa: ainda não passou" : "dangerous: it hasn't passed"
+    }
+}
+
+func yakuRouteName(_ route: YakuRoute, _ lang: Lang) -> String {
+    switch route {
+    case .yakuhai: return "Yakuhai"
+    case .tanyao: return "Tanyao"
+    case .flush: return lang == .pt ? "um só naipe (Honitsu)" : "one suit (Honitsu)"
+    case .triplets: return lang == .pt ? "só trincas (Toitoi)" : "all triplets (Toitoi)"
+    case .straight: return lang == .pt ? "1 a 9 num naipe (Ittsu)" : "1 to 9 in one suit (Ittsu)"
+    case .threeColors: return lang == .pt ? "a mesma sequência nos três naipes (Sanshoku)" : "the same run in all three suits (Sanshoku)"
+    case .ready(let name): return name
+    }
+}
+
+func drillTitle(_ kind: DrillKind, _ lang: Lang) -> String {
+    let pt = lang == .pt
+    switch kind {
+    case .waits: return pt ? "Que fichas esperas?" : "What are you waiting on?"
+    case .discard: return pt ? "Melhor descarte" : "Best discard"
+    case .path: return pt ? "Caminho para tenpai" : "The way to tenpai"
+    case .yaku: return pt ? "Tem yaku?" : "Is there a yaku?"
+    case .safety: return pt ? "Descarte seguro" : "Safe discard"
+    case .score: return pt ? "Conta os pontos" : "Count the points"
+    }
 }
 
 func waitShapeName(_ shape: WaitShape, _ lang: Lang) -> String {
@@ -146,7 +213,7 @@ func fuPartLabel(_ part: FuPart, _ loc: Localization) -> String {
     case .triplet(let tile, let concealed, let fu):
         let name = tileAccessibilityName(tile, loc)
         if concealed { return pt ? "Trinca escondida de \(name): +\(fu)" : "Concealed triplet of \(name): +\(fu)" }
-        return pt ? "Trinca de \(name) completada por Ron (conta como aberta): +\(fu)" : "Triplet of \(name) completed by Ron (counts as open): +\(fu)"
+        return pt ? "Trinca aberta de \(name) (chamada ou completada por Ron): +\(fu)" : "Open triplet of \(name) (called or completed by Ron): +\(fu)"
     case .valuePair(let tile, let fu):
         return pt ? "Par de \(tileAccessibilityName(tile, loc)): +\(fu)" : "Pair of \(tileAccessibilityName(tile, loc)): +\(fu)"
     case .wait(let shape, let fu):

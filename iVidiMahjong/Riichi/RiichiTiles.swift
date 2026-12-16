@@ -39,13 +39,13 @@ func isTerminalOrHonor(_ typeId: String) -> Bool {
     isHonor(typeId) || isTerminal(typeId)
 }
 
-struct RiichiTile {
+struct RiichiTile: Codable {
     let id: Int
     let typeId: String
 }
 
 /// Builds one shuffled 136-tile wall.
-func buildWall() -> [RiichiTile] {
+func buildWall<G: RandomNumberGenerator>(using rng: inout G) -> [RiichiTile] {
     var tiles: [RiichiTile] = []
     var uid = 0
     for typeId in STANDARD_TYPE_IDS {
@@ -54,7 +54,7 @@ func buildWall() -> [RiichiTile] {
             uid += 1
         }
     }
-    tiles.shuffle()
+    tiles.shuffle(using: &rng)
     return tiles
 }
 
@@ -68,7 +68,12 @@ struct DealtWall {
 /// indicator = its first tile), and the remaining live wall to draw from. Seat 0 is
 /// always the dealer (East).
 func dealWall() -> DealtWall {
-    var wall = buildWall()
+    var rng = SystemRandomNumberGenerator()
+    return dealWall(using: &rng)
+}
+
+func dealWall<G: RandomNumberGenerator>(using rng: inout G) -> DealtWall {
+    var wall = buildWall(using: &rng)
     var hands: [[RiichiTile]] = [[], [], [], []]
     for _ in 0..<13 {
         for seat in 0..<4 {

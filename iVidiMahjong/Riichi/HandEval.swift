@@ -4,9 +4,9 @@ import Foundation
 /// be exhaustively unit tested in isolation before being wired into the turn engine.
 
 enum GroupKind { case triplet, sequence }
-enum MeldKind: String { case chi, pon, kan }
+enum MeldKind: String, Codable { case chi, pon, kan }
 
-struct Meld {
+struct Meld: Codable {
     var kind: MeldKind
     var tiles: [String]
     var concealed: Bool

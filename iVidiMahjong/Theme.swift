@@ -35,3 +35,24 @@ enum Theme {
     static let radius: CGFloat = 10
     static let ease: Animation = .timingCurve(0.22, 1, 0.36, 1, duration: 0.35)
 }
+
+/// The app's rounded type at a design size, growing with the reader's text size setting.
+private struct RoundedType: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+
+    init(size: CGFloat, weight: Font.Weight) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: .body)
+        self.weight = weight
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight, design: .rounded))
+    }
+}
+
+extension View {
+    func rounded(_ size: CGFloat, _ weight: Font.Weight = .regular) -> some View {
+        modifier(RoundedType(size: size, weight: weight))
+    }
+}

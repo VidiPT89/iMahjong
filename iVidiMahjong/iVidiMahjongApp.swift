@@ -6,6 +6,16 @@ struct iVidiMahjongApp: App {
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var appDelegate
     #endif
 
+    #if DEBUG
+    /// Debug builds only: `-ividimahjong-debug-reset YES` starts with no saved data, so UI
+    /// tests always begin from a first launch.
+    init() {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: "ividimahjong-debug-reset"), let domain = Bundle.main.bundleIdentifier else { return }
+        defaults.removePersistentDomain(forName: domain)
+    }
+    #endif
+
     var body: some Scene {
         #if os(macOS)
         // A single window: every screen shares one save slot, so a second window would

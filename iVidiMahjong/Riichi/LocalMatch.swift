@@ -26,6 +26,8 @@ enum MatchEvent {
 
 final class LocalMatch: ObservableObject {
     let isHuman: [Bool]
+    let botLevel: BotLevel
+    private let store: MatchStore?
     @Published private(set) var engine: RiichiEngine!
     @Published private(set) var points: [Int] = [25000, 25000, 25000, 25000]
     @Published private(set) var riichiSticksOnTable = 0
@@ -41,16 +43,67 @@ final class LocalMatch: ObservableObject {
     private var pendingReactionResponses: [Int: ReactionResponse] = [:]
     private var gen = 0
     private var handSettled = false
+    private var onlyStandingsLeft = false
     private var lastProgressAt = Date()
     private var watchdog: Timer?
 
-    init(isHuman: [Bool]) {
+    /// With a `store`, the match is saved after every step and cleared when it ends.
+    init(isHuman: [Bool], botLevel: BotLevel = .normal, store: MatchStore? = nil) {
         self.isHuman = isHuman
+        self.botLevel = botLevel
+        self.store = store
         // Deliberately NOT calling startHand() here: the caller starts the first hand
         // right after construction, once it holds a reference to the match.
+        startWatchdog()
+    }
+
+    /// Rebuilds a saved match. Like `init(isHuman:)` it stays idle until `resume()`.
+    init(restoring save: MatchSnapshot, store: MatchStore? = nil) {
+        isHuman = save.isHuman
+        botLevel = save.botLevel
+        self.store = store
+        points = save.points
+        riichiSticksOnTable = save.riichiSticksOnTable
+        roundWind = save.roundWind
+        handNumber = save.handNumber
+        dealerSeat = save.dealerSeat
+        onlyStandingsLeft = save.finished == true
+        engine = save.hand.map { RiichiEngine(restoring: $0) }
+            ?? RiichiEngine(dealerSeat: save.dealerSeat, roundWind: save.roundWind, points: save.points)
+        startWatchdog()
+    }
+
+    private func startWatchdog() {
         watchdog = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             self?.watchdogTick()
         }
+    }
+
+    /// Carries on from wherever a restored match was left.
+    func resume() {
+        if onlyStandingsLeft { return endMatch() }
+        emit(.handStart)
+        tick()
+    }
+
+    func makeSnapshot() -> MatchSnapshot? {
+        guard let engine, !matchOver else { return nil }
+        guard engine.phase == .ended else {
+            return snapshot(dealer: dealerSeat, number: handNumber, hand: EngineSnapshot(engine))
+        }
+        // Between hands only the score matters: pick up again at the next deal.
+        guard handSettled else { return nil }
+        guard let next = nextDeal() else {
+            var save = snapshot(dealer: dealerSeat, number: handNumber, hand: nil)
+            save.finished = true
+            return save
+        }
+        return snapshot(dealer: next.dealer, number: next.number, hand: nil)
+    }
+
+    private func snapshot(dealer: Int, number: Int, hand: EngineSnapshot?) -> MatchSnapshot {
+        MatchSnapshot(isHuman: isHuman, botLevel: botLevel, points: points, riichiSticksOnTable: riichiSticksOnTable,
+                      roundWind: roundWind, handNumber: number, dealerSeat: dealer, hand: hand)
     }
 
     deinit { stop() }
@@ -70,6 +123,8 @@ final class LocalMatch: ObservableObject {
         lastProgressAt = Date()
         objectWillChange.send()
         lastEvent = event
+        guard let store else { return }
+        if let save = makeSnapshot() { store.save(save) } else { store.clear() }
     }
 
     /// Schedules fn after delay, tagged with the current generation — if the watchdog
@@ -140,19 +195,17 @@ final class LocalMatch: ObservableObject {
             finishHand()
             return
         }
-        if let ankanType = chooseBotAnkan(g, g.currentSeat) {
+        if let ankanType = chooseBotAnkan(g, g.currentSeat, botLevel) {
             g.callAnkan(g.currentSeat, ankanType)
             emit(.kan(seat: g.currentSeat))
             scheduleAfter(BOT_DELAY) { [weak self] in self?.tick() }
             return
         }
-        if chooseBotRiichi(g, g.currentSeat) {
+        if chooseBotRiichi(g, g.currentSeat, botLevel) {
             g.declareRiichi(g.currentSeat)
             emit(.riichi(seat: g.currentSeat))
         }
-        let seat = g.activeSeat()
-        let legalTiles = g.legalDiscards()
-        guard let tile = legalTiles.min(by: { tileUsefulness(seat.hand, $0) < tileUsefulness(seat.hand, $1) }) else { return }
+        guard let tile = chooseBotDiscard(g, botLevel) else { return }
         g.discard(tile)
         emit(.discarded(seat: g.lastDiscard!.seat, tile: tile))
         scheduleAfter(BOT_DELAY) { [weak self] in self?.tick() }
@@ -174,7 +227,7 @@ final class LocalMatch: ObservableObject {
                 responses[seatIndex] = .pass
                 continue
             }
-            let decision = chooseBotReaction(g, seatIndex, opts)
+            let decision = chooseBotReaction(g, seatIndex, opts, botLevel)
             if decision == .ron { responses[seatIndex] = .ron; continue }
             if opts.ron { g.markPassedRon(seatIndex) }
             responses[seatIndex] = decision
@@ -300,26 +353,34 @@ final class LocalMatch: ObservableObject {
 
     func advanceToNextHand() {
         guard handSettled, !matchOver else { return }
-        let g = engine!
-        let dealerWon: Bool
-        switch g.result!.kind {
-        case .tsumo: dealerWon = g.result!.tsumoSeat == g.dealerSeat
-        case .ron: dealerWon = g.result!.ronWinners.contains { $0.seat == g.dealerSeat }
-        case .exhaustive: dealerWon = g.result!.dealerTenpai
-        }
-
-        if !dealerWon {
-            dealerSeat = (dealerSeat + 1) % 4
-            handNumber += 1
-        }
-
-        if handNumber > 4 {
-            matchOver = true
-            stop()
-            emit(.matchEnd)
-            return
-        }
+        guard let next = nextDeal() else { return endMatch() }
+        dealerSeat = next.dealer
+        handNumber = next.number
         startHand()
+    }
+
+    private func endMatch() {
+        // Riichi sticks nobody collected go to the winner of the match.
+        if let first = points.indices.max(by: { points[$0] < points[$1] || (points[$0] == points[$1] && $0 > $1) }) {
+            points[first] += riichiSticksOnTable * 1000
+            riichiSticksOnTable = 0
+        }
+        matchOver = true
+        stop()
+        emit(.matchEnd)
+    }
+
+    /// Who deals next once the current hand is settled, or nil when the match is over.
+    private func nextDeal() -> (dealer: Int, number: Int)? {
+        guard let result = engine?.result else { return nil }
+        let dealerStays: Bool
+        switch result.kind {
+        case .tsumo: dealerStays = result.tsumoSeat == dealerSeat
+        case .ron: dealerStays = result.ronWinners.contains { $0.seat == dealerSeat }
+        case .exhaustive: dealerStays = result.dealerTenpai
+        }
+        if dealerStays { return (dealerSeat, handNumber) }
+        return handNumber < 4 ? ((dealerSeat + 1) % 4, handNumber + 1) : nil
     }
 
     /// Clears the watchdog timer and invalidates any pending scheduled action (via the

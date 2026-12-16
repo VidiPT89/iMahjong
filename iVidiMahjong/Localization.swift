@@ -16,7 +16,9 @@ final class Localization: ObservableObject {
         if let stored = UserDefaults.standard.string(forKey: "ividimahjong-lang"), let l = Lang(rawValue: stored) {
             lang = l
         } else {
-            lang = .pt
+            // First launch: follow the device. Portuguese speakers get Portuguese, everyone
+            // else English.
+            lang = Locale.preferredLanguages.first?.lowercased().hasPrefix("pt") == true ? .pt : .en
         }
     }
 
@@ -59,7 +61,7 @@ final class Localization: ObservableObject {
             "allLevelsComplete": "Completaste todos os níveis! 🎉",
 
             "tradSetupTitle": "4 Jogadores — Riichi",
-            "tradSetupSubtitle": "Escolhe quantos lugares são humanos — o resto é preenchido por bots.",
+            "tradSetupSubtitle": "Escolhe os lugares humanos. Os bots ocupam os restantes.",
             "humanPlayers": "Jogadores humanos",
             "handoffTitle": "Passa o aparelho",
             "handoffBody": "É a vez do jogador {seat}. Toca quando só essa pessoa estiver a ver o ecrã.",
@@ -161,7 +163,7 @@ final class Localization: ObservableObject {
             "htpRiichiScoringTitle": "7. Pontuação (han e fu)",
             "htpRiichiScoringBody": "Cada mão vencedora soma han (pontos por combinações especiais chamadas yaku, como Riichi, Tanyao \"só fichas simples\", Pinfu \"mão totalmente de sequências sem pontos extra de fu\", Yakuhai \"trinca de um dragão ou do vento certo\", entre muitos outros, incluindo as mãos yakuman que valem uma pontuação máxima sozinhas) e fu (pontos de base pela composição exacta da mão, como o tipo de espera ou se os conjuntos são trincas escondidas ou abertas). Han e fu juntos determinam quantos pontos ganhas: no Tsumo todos os outros três jogadores pagam uma parte, no Ron só quem descartou a ficha paga, sozinho.",
             "htpRiichiEndTitle": "8. Fim da mão e da partida",
-            "htpRiichiEndBody": "Uma mão termina de uma de três formas: Ron, Tsumo, ou empate por exaustão (a parede esgota-se sem ninguém vencer, e quem estiver em tenpai nesse momento recebe pontos de quem não estiver). Depois de cada mão o lugar de dealer roda para o jogador seguinte, exceto se o próprio dealer venceu ou ficou em tenpai no empate, caso em que continua dealer na mão seguinte. A partida (uma ronda Este completa, formato \"tonpuusen\") acaba quando os quatro jogadores já tiverem sido dealer, e quem tiver mais pontos no fim ganha.",
+            "htpRiichiEndBody": "A partida fica guardada neste dispositivo a cada jogada: podes sair e continuar mais tarde. Uma mão termina de uma de três formas: Ron, Tsumo, ou empate por exaustão (a parede esgota-se sem ninguém vencer, e quem estiver em tenpai nesse momento recebe pontos de quem não estiver). Depois de cada mão o lugar de dealer roda para o jogador seguinte, exceto se o próprio dealer venceu ou ficou em tenpai no empate, caso em que continua dealer na mão seguinte. A partida (uma ronda Este completa, formato \"tonpuusen\") acaba quando os quatro jogadores já tiverem sido dealer, e quem tiver mais pontos no fim ganha.",
             "htpCloseButton": "Entendido",
         ],
         .en: [
@@ -194,7 +196,7 @@ final class Localization: ObservableObject {
             "allLevelsComplete": "You cleared every level! 🎉",
 
             "tradSetupTitle": "4-Player — Riichi",
-            "tradSetupSubtitle": "Choose how many seats are human — the rest are filled by bots.",
+            "tradSetupSubtitle": "Choose the human seats. Bots fill the rest.",
             "humanPlayers": "Human players",
             "handoffTitle": "Pass the device",
             "handoffBody": "It's the {seat} player's turn. Tap when only that person can see the screen.",
@@ -296,7 +298,7 @@ final class Localization: ObservableObject {
             "htpRiichiScoringTitle": "7. Scoring (han and fu)",
             "htpRiichiScoringBody": "Every winning hand adds up han (points from special combinations called yaku, like Riichi, Tanyao \"simples only\", Pinfu \"an all-sequences hand with no bonus fu\", Yakuhai \"a triplet of a dragon or the right wind\", and many more, including the yakuman hands that score the maximum on their own) and fu (base points from the exact shape of the hand, like the kind of wait or whether sets are hidden or open triplets). Han and fu together decide how many points you collect: on Tsumo all three other players each pay a share, on Ron only whoever discarded the winning tile pays, alone.",
             "htpRiichiEndTitle": "8. Ending a hand and the match",
-            "htpRiichiEndBody": "A hand ends one of three ways: Ron, Tsumo, or an exhaustive draw (the wall runs out with no winner, and whoever is in tenpai at that point collects points from whoever isn't). After each hand the dealer seat passes to the next player, unless the dealer won or was in tenpai at a draw, in which case they stay dealer for the next hand. The match (one full East round, \"tonpuusen\" format) ends once all four players have been dealer, and whoever has the most points at the end wins.",
+            "htpRiichiEndBody": "The match is saved on this device after every move, so you can leave and carry on later. A hand ends one of three ways: Ron, Tsumo, or an exhaustive draw (the wall runs out with no winner, and whoever is in tenpai at that point collects points from whoever isn't). After each hand the dealer seat passes to the next player, unless the dealer won or was in tenpai at a draw, in which case they stay dealer for the next hand. The match (one full East round, \"tonpuusen\" format) ends once all four players have been dealer, and whoever has the most points at the end wins.",
             "htpCloseButton": "Got it",
         ],
     ]

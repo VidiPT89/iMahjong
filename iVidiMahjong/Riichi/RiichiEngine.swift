@@ -10,10 +10,7 @@ import Foundation
 /// - Added kans/chankan are not offered; at most four open/concealed kans.
 
 func isTenpaiWithMelds(_ concealedTiles: [String], _ melds: [Meld]) -> Bool {
-    for type in STANDARD_TYPE_IDS {
-        if checkWin(concealedTiles + [type], melds).win { return true }
-    }
-    return false
+    !winningTiles(concealedTiles, melds).isEmpty
 }
 
 func chiOptionsFor(_ hand: [String], _ tile: String) -> [[String]] {
@@ -29,7 +26,7 @@ func chiOptionsFor(_ hand: [String], _ tile: String) -> [[String]] {
 
 func countInHand(_ hand: [String], _ type: String) -> Int { hand.filter { $0 == type }.count }
 
-final class RiichiSeat {
+final class RiichiSeat: Codable {
     let seatIndex: Int
     var wind: String
     var hand: [String]
@@ -40,7 +37,11 @@ final class RiichiSeat {
     var doubleRiichi = false
     var ippatsuActive = false
     var justDeclaredRiichi = false
+    /// The riichi discard is on the table and may still be won on.
+    var riichiDiscardPending = false
     var furitenUntilNextDraw = false
+    /// Tiles others discarded after this seat's riichi without being won on: all safe.
+    var passedSinceRiichi: Set<String> = []
     var points: Int
 
     init(seatIndex: Int, wind: String, hand: [String], points: Int) {
@@ -51,7 +52,7 @@ final class RiichiSeat {
     }
 }
 
-enum EnginePhase { case draw, discard, reaction, ended }
+enum EnginePhase: String, Codable { case draw, discard, reaction, ended }
 
 struct ReactionOptions {
     var ron = false
@@ -112,11 +113,11 @@ final class RiichiEngine {
     var isRinshanDraw = false
     var result: HandResult?
 
-    private var anyCall = false
-    private var replacementDrawCount = 0
+    private(set) var anyCall = false
+    private(set) var replacementDrawCount = 0
 
-    init(dealerSeat: Int = 0, roundWind: String = "wE", seatWinds: [String]? = nil, points: [Int]? = nil) {
-        let dealt = dealWall()
+    init(dealerSeat: Int = 0, roundWind: String = "wE", seatWinds: [String]? = nil, points: [Int]? = nil, wall: DealtWall? = nil) {
+        let dealt = wall ?? dealWall()
         self.liveWall = dealt.liveWall
         self.deadWall = dealt.deadWall
         self.dealerSeat = dealerSeat
@@ -133,6 +134,25 @@ final class RiichiEngine {
             )
         }
         self.currentSeat = dealerSeat
+    }
+
+    /// Rebuilds a hand in progress from a validated save (see MatchStore).
+    init(restoring save: EngineSnapshot) {
+        liveWall = save.liveWall
+        deadWall = save.deadWall
+        dealerSeat = save.dealerSeat
+        roundWind = save.roundWind
+        doraRevealedCount = save.doraRevealedCount
+        uraDoraRevealedCount = save.doraRevealedCount
+        kanCount = save.kanCount
+        seats = save.seats
+        currentSeat = save.currentSeat
+        phase = save.phase
+        lastDiscard = save.lastDiscard.map { (seat: $0.seat, tile: $0.tile) }
+        turnDrawnTile = save.turnDrawnTile
+        isRinshanDraw = save.isRinshanDraw
+        anyCall = save.anyCall
+        replacementDrawCount = save.replacementDrawCount
     }
 
     func seat(_ i: Int) -> RiichiSeat { seats[i] }
@@ -253,10 +273,10 @@ final class RiichiEngine {
         let s = seats[seatIndex]
         guard let last = lastDiscard, last.seat != seatIndex else { return false }
         let tile = last.tile
-        if s.discardHistory.contains(where: { checkWin(s.hand + [$0], s.melds).win }) { return false }
         if s.furitenUntilNextDraw { return false }
         let wc = checkWin(s.hand + [tile], s.melds)
         guard wc.win else { return false }
+        if s.discardHistory.contains(where: { checkWin(s.hand + [$0], s.melds).win }) { return false }
         return evaluateWin(s, wc, tile, .ron) != nil
     }
 
@@ -272,6 +292,7 @@ final class RiichiEngine {
         turnDrawnTile = nil
 
         if s.riichi { s.ippatsuActive = s.justDeclaredRiichi }
+        s.riichiDiscardPending = s.justDeclaredRiichi
         s.justDeclaredRiichi = false
 
         phase = .reaction
@@ -318,10 +339,20 @@ final class RiichiEngine {
                 return (seat: i, win: win)
             }
             let r = HandResult(kind: .ron, ronDiscarder: lastDiscard!.seat, ronWinners: winners)
+            // A riichi only stands once its discard passes: if that very tile deals in, the
+            // stick goes back to the player who declared.
+            let discarder = seats[lastDiscard!.seat]
+            if discarder.riichi && discarder.riichiDiscardPending {
+                discarder.riichi = false
+                discarder.points += 1000
+            }
             result = r
             phase = .ended
             return .ron
         }
+
+        seats[lastDiscard!.seat].riichiDiscardPending = false
+        for s in seats where s.riichi && s.seatIndex != lastDiscard!.seat { s.passedSinceRiichi.insert(lastDiscard!.tile) }
 
         for (i, response) in responses {
             if response != .ron && summary[i]?.ron == true { seats[i].furitenUntilNextDraw = true }
