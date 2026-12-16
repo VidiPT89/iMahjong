@@ -5,15 +5,11 @@ permissions:
 jobs:
   apple:
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        n: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
-      - run: xcodebuild -project iVidiMahjong.xcodeproj -scheme iVidiMahjong-macOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:iVidiMahjongMacUITests/NavigationUITests/testMainScreensInEnglish -test-iterations 3 -resultBundlePath out.xcresult test
+      - run: xcodebuild -project iVidiMahjong.xcodeproj -scheme iVidiMahjong-macOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:iVidiMahjongMacUITests/NavigationUITests/testPendingCallCanBeAnsweredAfterResuming -resultBundlePath out.xcresult test
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: result-${{ matrix.n }}
+          name: result
           path: out.xcresult
