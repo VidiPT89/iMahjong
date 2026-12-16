@@ -83,14 +83,7 @@ struct LevelSelectView: View {
             Theme.bg.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                HStack {
-                    BackButton(action: onBack)
-                    Spacer()
-                    Text(loc.t("levelsSelectTitle")).rounded(17, .semibold).foregroundColor(Theme.text)
-                    Spacer()
-                    Color.clear.frame(width: 44, height: 44)
-                }
-                .padding()
+                ScreenHeader(title: loc.t("levelsSelectTitle"), onBack: onBack)
 
                 Text(loc.t("levelsSelectSubtitle"))
                     .rounded(13)

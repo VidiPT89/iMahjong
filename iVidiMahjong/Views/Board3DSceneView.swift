@@ -20,10 +20,10 @@ struct NativeBoardScene {
 
     func configure(_ view: BoardSceneView, coordinator: BoardSceneController) {
         coordinator.attach(to: view)
-        update(view, coordinator: coordinator)
+        update(coordinator)
     }
 
-    func update(_ view: BoardSceneView, coordinator: BoardSceneController) {
+    func update(_ coordinator: BoardSceneController) {
         coordinator.onSelect = onSelect
         coordinator.update(tiles: tiles, freeIDs: freeIDs, selectedID: selectedID,
                            highlightedIDs: highlightedIDs, shakeTokens: shakeTokens,
@@ -39,7 +39,7 @@ extension NativeBoardScene: NSViewRepresentable {
         configure(view, coordinator: context.coordinator)
         return view
     }
-    func updateNSView(_ view: BoardSceneView, context: Context) { update(view, coordinator: context.coordinator) }
+    func updateNSView(_ view: BoardSceneView, context: Context) { update(context.coordinator) }
 }
 #else
 extension NativeBoardScene: UIViewRepresentable {
@@ -48,7 +48,7 @@ extension NativeBoardScene: UIViewRepresentable {
         configure(view, coordinator: context.coordinator)
         return view
     }
-    func updateUIView(_ view: BoardSceneView, context: Context) { update(view, coordinator: context.coordinator) }
+    func updateUIView(_ view: BoardSceneView, context: Context) { update(context.coordinator) }
 }
 #endif
 

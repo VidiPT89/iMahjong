@@ -25,6 +25,8 @@ struct WinContext {
     var haitei: Bool
     var houtei: Bool
     var rinshan: Bool
+    /// Self-draw on the first turn, with no call made before it.
+    var firstDraw = false
     var doraCount: Int
     var uraDoraCount: Int
     var handKind: HandKind = .standard
@@ -136,6 +138,26 @@ func evaluateDecomposition(_ decomp: Decomposition, _ ctx: WinContext) -> YakuRe
             yakuList.append(YakuEntry(name: "Suukantsu", han: 13))
             yakumanCount += 1
         }
+    }
+    let windTriplets = groups.filter { $0.kind == .triplet && TILE_TYPES_BY_ID[$0.tiles[0]]!.category == .wind }.count
+    if windTriplets == 4 {
+        yakuList.append(YakuEntry(name: "Daisuushii", han: 13))
+        yakumanCount += 1
+    } else if windTriplets == 3 && TILE_TYPES_BY_ID[pair]?.category == .wind {
+        yakuList.append(YakuEntry(name: "Shousuushii", han: 13))
+        yakumanCount += 1
+    }
+    if ctx.handKind == .standard && ctx.openMelds.isEmpty && suitsUsed.count == 1 && !hasHonor {
+        // 1-1-1-2-3-4-5-6-7-8-9-9-9 plus any tile of the same suit.
+        let ranks = ([pair, pair] + groups.flatMap(\.tiles)).compactMap(rankOf)
+        if (1...9).allSatisfy({ rank in ranks.filter { $0 == rank }.count >= (rank == 1 || rank == 9 ? 3 : 1) }) {
+            yakuList.append(YakuEntry(name: "Chuuren Poutou", han: 13))
+            yakumanCount += 1
+        }
+    }
+    if ctx.firstDraw {
+        yakuList.append(YakuEntry(name: ctx.seatWind == "wE" ? "Tenhou" : "Chiihou", han: 13))
+        yakumanCount += 1
     }
 
     if yakumanCount > 0 {

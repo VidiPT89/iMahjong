@@ -321,6 +321,11 @@ let YAKU_EXPLANATIONS: [String: Bilingual] = [
     "Chinroutou": B("Só terminais.", "Terminals only."),
     "Ryuuiisou": B("Só fichas verdes.", "Green tiles only."),
     "Daisangen": B("Trincas dos três dragões.", "Triplets of all three dragons."),
+    "Daisuushii": B("Trincas dos quatro ventos.", "Triplets of all four winds."),
+    "Shousuushii": B("Três trincas de vento e o par do quarto.", "Three wind triplets and a pair of the fourth."),
+    "Chuuren Poutou": B("1-1-1-2-3-4-5-6-7-8-9-9-9 de um naipe e mais uma ficha dele, mão fechada.", "1-1-1-2-3-4-5-6-7-8-9-9-9 of one suit plus one more of its tiles, closed hand."),
+    "Tenhou": B("O dealer ganhou logo com a primeira mão.", "The dealer won with the opening hand."),
+    "Chiihou": B("Ganhaste na primeira compra, sem chamadas antes.", "You won on your first draw, before any call."),
     "Suukantsu": B("Quatro quadras.", "Four quads."),
 ]
 

@@ -149,11 +149,6 @@ enum LevelTier: CaseIterable, Hashable {
         case .hard: return 11...15
         }
     }
-
-    static func of(_ level: Int) -> LevelTier {
-        for tier in allCases where tier.range.contains(level) { return tier }
-        return .hard
-    }
 }
 
 enum Difficulty: String, CaseIterable {

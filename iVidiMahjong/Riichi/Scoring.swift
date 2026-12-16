@@ -14,12 +14,23 @@ func baseScoreFromHanFu(_ han: Int, _ fu: Int, _ yakuman: Bool, _ yakumanCount: 
     return base
 }
 
+/// The fixed-score bracket a hand reaches, or nil when han and fu decide the points.
+func limitName(han: Int, fu: Int) -> String? {
+    switch han {
+    case 13...: return "Yakuman"
+    case 11...12: return "Sanbaiman"
+    case 8...10: return "Baiman"
+    case 6...7: return "Haneman"
+    default: return baseScoreFromHanFu(han, fu, false, 0) == 2000 ? "Mangan" : nil
+    }
+}
+
 private func roundUpTo100(_ n: Int) -> Int {
     Int(ceil(Double(n) / 100)) * 100
 }
 
 struct ScorePayments {
-    var fromDiscarder: Int?
+    /// Tsumo only: on a ron the discarder pays the total.
     var fromDealer: Int?
     var fromEachNonDealer: Int?
 }
@@ -36,7 +47,7 @@ func scorePoints(_ result: YakuResult, isDealer: Bool, winType: WinType) -> Scor
 
     if winType == .ron {
         let payment = roundUpTo100(base * (isDealer ? 6 : 4))
-        return ScoreResult(base: base, total: payment, payments: ScorePayments(fromDiscarder: payment))
+        return ScoreResult(base: base, total: payment, payments: ScorePayments())
     }
 
     if isDealer {

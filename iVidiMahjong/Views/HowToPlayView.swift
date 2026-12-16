@@ -2,13 +2,12 @@ import SwiftUI
 
 private struct MiniTile: View {
     var highlighted = false
-    var dimmed = false
     var width: CGFloat = 34
     var height: CGFloat = 46
 
     var body: some View {
         RoundedRectangle(cornerRadius: 4)
-            .fill(dimmed ? Theme.tileFaceShade.opacity(0.5) : Theme.tileFace)
+            .fill(Theme.tileFace)
             .frame(width: width, height: height)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(highlighted ? Theme.ok : Theme.tileEdge, lineWidth: highlighted ? 2 : 1))
             .shadow(color: highlighted ? Theme.ok.opacity(0.5) : .clear, radius: 6)
@@ -58,14 +57,7 @@ struct HowToPlayView: View {
             Theme.bg.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                HStack {
-                    BackButton(action: onClose)
-                    Spacer()
-                    Text(loc.t("htpTitle")).rounded(17, .semibold).foregroundColor(Theme.text)
-                    Spacer()
-                    Color.clear.frame(width: 36, height: 36)
-                }
-                .padding()
+                ScreenHeader(title: loc.t("htpTitle"), onBack: onClose)
 
                 HStack(spacing: 8) {
                     htpTab(loc.t("htpModeSolitaire"), selected: !riichiTab) { riichiTab = false }
@@ -98,7 +90,7 @@ struct HowToPlayView: View {
                                         diagram: AnyView(
                                             ZStack {
                                                 MiniTile().offset(y: 6)
-                                                MiniTile(highlighted: false, width: 30, height: 40).offset(y: -6)
+                                                MiniTile(width: 30, height: 40).offset(y: -6)
                                             }
                                         )
                                     )

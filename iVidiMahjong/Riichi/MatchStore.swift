@@ -4,8 +4,8 @@ import Foundation
 struct EngineSnapshot: Codable {
     struct Discard: Codable { let seat: Int; let tile: String }
 
-    let liveWall: [RiichiTile]
-    let deadWall: [RiichiTile]
+    let liveWall: [String]
+    let deadWall: [String]
     let dealerSeat: Int
     let roundWind: String
     let doraRevealedCount: Int
@@ -46,7 +46,7 @@ struct EngineSnapshot: Codable {
               (0...kanCount).contains(replacementDrawCount) else { return false }
 
         let onTable = seats.flatMap { $0.hand + $0.discards + $0.melds.flatMap(\.tiles) }
-        let all = liveWall.map(\.typeId) + deadWall.map(\.typeId) + onTable
+        let all = liveWall + deadWall + onTable
         guard all.count == 136, all.allSatisfy({ Shanten.indexOf[$0] != nil }),
               Shanten.counts(all).allSatisfy({ $0 == 4 }) else { return false }
 
@@ -72,6 +72,7 @@ struct MatchSnapshot: Codable {
     let botLevel: BotLevel
     let points: [Int]
     let riichiSticksOnTable: Int
+    let honba: Int
     let roundWind: String
     let handNumber: Int
     let dealerSeat: Int
@@ -81,7 +82,7 @@ struct MatchSnapshot: Codable {
 
     var isValid: Bool {
         isHuman.count == 4 && points.count == 4 && points.allSatisfy { abs($0) < 1_000_000 }
-            && (0...1000).contains(riichiSticksOnTable) && (1...4).contains(handNumber)
+            && (0...1000).contains(riichiSticksOnTable) && (0...1000).contains(honba) && (1...4).contains(handNumber)
             && (0..<4).contains(dealerSeat) && ["wE", "wS", "wW", "wN"].contains(roundWind)
             && (hand.map { $0.isValid && $0.dealerSeat == dealerSeat } ?? true)
     }

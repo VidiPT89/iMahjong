@@ -29,6 +29,7 @@ struct WinModalView: View {
     let moves: Int
     let score: Int
     var subtitle: String? = nil
+    var record: String? = nil
     let onPlayAgain: () -> Void
     let onMenu: () -> Void
 
@@ -44,6 +45,8 @@ struct WinModalView: View {
                 statBlock(loc.t("finalScore"), "\(score)")
             }
             .padding(.vertical, 6)
+
+            if let record { Text(record).rounded(14, .semibold).foregroundColor(Theme.accent).multilineTextAlignment(.center) }
 
             Button(loc.t("playAgain"), action: onPlayAgain).buttonStyle(PrimaryButtonStyle())
             Button(loc.t("backToMenu"), action: onMenu).buttonStyle(GhostButtonStyle())

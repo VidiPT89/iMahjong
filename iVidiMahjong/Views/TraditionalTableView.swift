@@ -61,18 +61,14 @@ struct TraditionalTableView: View {
             }
 
             if let handResult {
-                HandResultModal(loc: loc, match: match, result: handResult, displaySeat: displaySeat, onNext: {
+                HandResultModal(loc: loc, match: match, result: handResult, onNext: {
                     self.handResult = nil
-                    if match.matchOver {
-                        showMatchEnd = true
-                    } else {
-                        match.advanceToNextHand()
-                    }
+                    match.advanceToNextHand()
                 })
             }
 
             if showMatchEnd {
-                MatchEndModal(loc: loc, points: match.points, onDone: onExit)
+                MatchEndModal(loc: loc, match: match, onDone: onExit)
             }
         }
         // The table has to show four seats at once: let text grow, but not without limit.
@@ -111,7 +107,7 @@ struct TraditionalTableView: View {
             Spacer()
 
             VStack(spacing: 1) {
-                Text("\(loc.t("roundLabel")) \(loc.t(windLabelKey(match.roundWind))) · \(loc.t("handLabel")) \(match.handNumber)")
+                Text("\(loc.t("roundLabel")) \(loc.t(windLabelKey(match.roundWind))) · \(loc.t("handLabel")) \(match.handNumber)" + (match.honba > 0 ? " · Honba \(match.honba)" : ""))
                 HStack(spacing: 3) {
                     Text("\(loc.t("doraLabel")):")
                     ForEach(Array(match.engine.doraIndicators().enumerated()), id: \.offset) { _, t in MiniTileChip(typeId: t, width: 14) }
@@ -213,7 +209,7 @@ struct TraditionalTableView: View {
 
             handRow(seat: seat, isMyDiscardTurn: isMyDiscardTurn)
 
-            actionButtons(seat: seat)
+            actionButtons
                 .padding(.bottom, isShort ? 2 : 10)
         }
         .padding(.top, isShort ? 4 : 10)
@@ -257,7 +253,7 @@ struct TraditionalTableView: View {
     }
 
     @ViewBuilder
-    private func actionButtons(seat: RiichiSeat) -> some View {
+    private var actionButtons: some View {
         let isMyTurn = match.engine.currentSeat == displaySeat && match.isHuman[displaySeat]
         HStack(spacing: 8) {
             if isMyTurn && match.engine.canDeclareTsumo() {
@@ -277,11 +273,16 @@ struct TraditionalTableView: View {
     }
 
     private func actionButton(_ label: String, action: @escaping () -> Void) -> some View {
-        Button(label, action: action)
-            .rounded(13, .bold)
-            .foregroundColor(Theme.bg)
-            .padding(.horizontal, 16).padding(.vertical, 8)
-            .background(Capsule().fill(Theme.accent))
+        Button(action: action) {
+            Text(label)
+                .rounded(14, .bold)
+                .foregroundColor(Theme.bg)
+                .padding(.horizontal, 20)
+                .frame(minWidth: 72, minHeight: 44)
+                .background(Capsule().fill(Theme.accent))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Pass-and-play handoff
@@ -428,7 +429,6 @@ private struct HandResultModal: View {
     let loc: Localization
     @ObservedObject var match: LocalMatch
     let result: HandResult
-    let displaySeat: Int
     let onNext: () -> Void
 
     var body: some View {
@@ -441,7 +441,7 @@ private struct HandResultModal: View {
 
                 ForEach(winEntries, id: \.seat) { entry in
                     VStack(spacing: 4) {
-                        Text("\(loc.t(windLabelKey(match.engine.seats[entry.seat].wind))) — \(loc.t("hanLabel")) \(entry.win.han) / \(loc.t("fuLabel")) \(entry.win.fu)")
+                        Text("\(loc.t(windLabelKey(match.engine.seats[entry.seat].wind))) — \(value(entry.win))")
                             .rounded(13, .semibold)
                             .foregroundColor(Theme.accent)
                         YakuExplanationList(yakuList: entry.win.yakuList, lang: loc.lang)
@@ -458,7 +458,13 @@ private struct HandResultModal: View {
                         .foregroundColor(Theme.textDim)
                 }
 
-                Button(loc.t("nextHand"), action: onNext)
+                if match.honba > 0 && result.kind != .exhaustive {
+                    Text("Honba \(match.honba): +\(match.honba * 300)").rounded(13, .semibold).foregroundColor(Theme.accent)
+                }
+
+                SeatScores(loc: loc, match: match, changes: match.pointChanges)
+
+                Button(match.isLastHand ? (loc.lang == .pt ? "Ver Classificação" : "See Standings") : loc.t("nextHand"), action: onNext)
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.top, 8)
             }
@@ -467,6 +473,12 @@ private struct HandResultModal: View {
             .background(RoundedRectangle(cornerRadius: 18).fill(Theme.bgPanel).overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.borderStrong, lineWidth: 1)))
             .padding(24) }
         }
+    }
+
+    private func value(_ win: EvaluatedWin) -> String {
+        if win.yakuman { return "Yakuman" }
+        let count = "\(loc.t("hanLabel")) \(win.han) / \(loc.t("fuLabel")) \(win.fu)"
+        return limitName(han: win.han, fu: win.fu).map { "\(count) · \($0)" } ?? count
     }
 
     private var title: String {
@@ -488,7 +500,7 @@ private struct HandResultModal: View {
 
 private struct MatchEndModal: View {
     let loc: Localization
-    let points: [Int]
+    let match: LocalMatch
     let onDone: () -> Void
 
     var body: some View {
@@ -498,18 +510,7 @@ private struct MatchEndModal: View {
                 Text(loc.t("matchEndTitle")).rounded(22, .bold).foregroundColor(Theme.text)
                 Text(loc.t("finalStandings")).rounded(13).foregroundColor(Theme.textDim)
 
-                ForEach(rankedSeats, id: \.seat) { entry in
-                    HStack {
-                        Text(loc.t(windLabelKey(["wE", "wS", "wW", "wN"][entry.seat])))
-                            .rounded(14, .bold)
-                            .foregroundColor(Theme.text)
-                        Spacer()
-                        Text("\(entry.points)")
-                            .rounded(14, .bold)
-                            .foregroundColor(Theme.accent)
-                    }
-                    .padding(.horizontal, 20)
-                }
+                SeatScores(loc: loc, match: match, ranked: true)
 
                 Button(loc.t("backToMenu"), action: onDone)
                     .buttonStyle(PrimaryButtonStyle())
@@ -520,8 +521,41 @@ private struct MatchEndModal: View {
             .background(RoundedRectangle(cornerRadius: 18).fill(Theme.bgPanel).overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.borderStrong, lineWidth: 1))) }
         }
     }
+}
 
-    private var rankedSeats: [(seat: Int, points: Int)] {
-        points.enumerated().map { (seat: $0.offset, points: $0.element) }.sorted { $0.points > $1.points }
+/// The four seats with their points. A person marks who is playing on this device, since the
+/// winds move around during the match.
+private struct SeatScores: View {
+    let loc: Localization
+    let match: LocalMatch
+    /// What the last hand moved, shown next to the total.
+    var changes: [Int]?
+    var ranked = false
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ForEach(order, id: \.self) { seat in
+                HStack(spacing: 6) {
+                    Text(loc.t(windLabelKey(match.engine.seats[seat].wind))).rounded(14, .bold).foregroundColor(Theme.text)
+                    if match.isHuman[seat] {
+                        Image(systemName: "person.fill").rounded(11).foregroundColor(Theme.accent)
+                            .accessibilityLabel(loc.lang == .pt ? "Jogador" : "Player")
+                    }
+                    Spacer()
+                    if let change = changes?[seat], change != 0 {
+                        Text(change > 0 ? "+\(change)" : "\(change)").rounded(13, .semibold)
+                            .foregroundColor(change > 0 ? Theme.ok : Theme.danger)
+                    }
+                    Text("\(match.points[seat])").rounded(14, .bold).foregroundColor(ranked ? Theme.accent : Theme.text)
+                        .frame(minWidth: 62, alignment: .trailing)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.horizontal, 8).padding(.top, 4)
+    }
+
+    private var order: [Int] {
+        ranked ? (0..<4).sorted { (match.points[$1], $0) < (match.points[$0], $1) } : Array(0..<4)
     }
 }

@@ -12,7 +12,7 @@ final class DrillTests: XCTestCase {
             let drill = makePathDrill(using: &rng)
             XCTAssertEqual(drill.hand.count, 14)
             XCTAssertTrue(Shanten.counts(drill.hand).allSatisfy { $0 <= 4 })
-            XCTAssertTrue((1...2).contains(drill.shanten))
+            XCTAssertTrue(drill.options.filter { drill.best.contains($0.tile) }.allSatisfy { (1...2).contains($0.shanten) })
             XCTAssertFalse(drill.best.isEmpty)
             XCTAssertLessThan(drill.best.count, drill.options.count)
             // No discard may be better than the ones marked right.
@@ -144,7 +144,7 @@ final class DrillTests: XCTestCase {
         XCTAssertEqual(best.first?.shanten, 1)
         XCTAssertTrue(best.contains { $0.tile == "wN" })
         XCTAssertTrue(Set(["p6", "p9", "s3", "s6"]).isSubset(of: best[0].improving), "\(best)")
-        let riichi = Threat(seat: 1, safe: ["m5"])
+        let riichi = Threat(safe: ["m5"])
         let quiz = try XCTUnwrap(ACADEMY_LESSONS.first { $0.id == "defence" }).quiz
         let levels = quiz.options.map { danger(of: $0.tiles[0], against: riichi, seen: []).level }
         XCTAssertEqual(levels.firstIndex(of: levels.min()!), quiz.answer)
@@ -165,4 +165,30 @@ final class DrillTests: XCTestCase {
         finish("2026-12-17")
         XCTAssertEqual(progress.dailyStreak("2026-12-17"), 4)
     }
+}
+
+extension FuPart {
+    var fu: Int {
+        switch self {
+        case .base(let fu), .pinfu(let fu): return fu
+        case .sevenPairs: return 25
+        case .closedRon: return 10
+        case .tsumo: return 2
+        case .triplet(_, _, let fu), .valuePair(_, let fu), .wait(_, let fu): return fu
+        }
+    }
+}
+
+/// Rounds raw fu the way the scoring table does (up to the next 10, minimum 30) — except
+/// for the fixed-fu shapes (pinfu, seven pairs).
+func roundedFu(_ parts: [FuPart]) -> Int {
+    if parts.count == 1, let only = parts.first {
+        switch only {
+        case .pinfu(let fu): return fu
+        case .sevenPairs: return 25
+        default: break
+        }
+    }
+    let raw = parts.reduce(0) { $0 + $1.fu }
+    return max(30, Int(ceil(Double(raw) / 10)) * 10)
 }

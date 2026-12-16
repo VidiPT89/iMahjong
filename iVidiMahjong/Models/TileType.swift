@@ -13,7 +13,6 @@ struct TileType: Identifiable {
     let category: TileCategory
     let suit: Suit?
     let rank: Int?
-    let count: Int
 }
 
 /// Dot / bamboo pip grid layouts per rank, shared between circle and bamboo suits.
@@ -24,7 +23,7 @@ let pipRows: [Int: [Int]] = [
 
 let numerals = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
 
-/// Builds the flat list of 34 tile "types" used across the game (144 instances total).
+/// Builds the flat list of tile "types" used across the game (34 standard, 8 bonus).
 /// Standard Mahjong notation (m=man/characters, s=sou/bamboo, p=pin/circle) — using the
 /// suit's first letter would collide, since "characters" and "circle" both start with "c".
 func buildTileTypes() -> [TileType] {
@@ -33,24 +32,24 @@ func buildTileTypes() -> [TileType] {
     let suits: [(Suit, String)] = [(.characters, "m"), (.bamboo, "s"), (.circle, "p")]
     for (suit, prefix) in suits {
         for rank in 1...9 {
-            types.append(TileType(id: "\(prefix)\(rank)", category: .suit, suit: suit, rank: rank, count: 4))
+            types.append(TileType(id: "\(prefix)\(rank)", category: .suit, suit: suit, rank: rank))
         }
     }
 
     let winds = ["E", "S", "W", "N"]
     for code in winds {
-        types.append(TileType(id: "w\(code)", category: .wind, suit: nil, rank: nil, count: 4))
+        types.append(TileType(id: "w\(code)", category: .wind, suit: nil, rank: nil))
     }
 
-    types.append(TileType(id: "dR", category: .dragon, suit: nil, rank: nil, count: 4))
-    types.append(TileType(id: "dG", category: .dragon, suit: nil, rank: nil, count: 4))
-    types.append(TileType(id: "dW", category: .dragon, suit: nil, rank: nil, count: 4))
+    types.append(TileType(id: "dR", category: .dragon, suit: nil, rank: nil))
+    types.append(TileType(id: "dG", category: .dragon, suit: nil, rank: nil))
+    types.append(TileType(id: "dW", category: .dragon, suit: nil, rank: nil))
 
     for i in 1...4 {
-        types.append(TileType(id: "fl\(i)", category: .flower, suit: nil, rank: i, count: 1))
+        types.append(TileType(id: "fl\(i)", category: .flower, suit: nil, rank: i))
     }
     for i in 1...4 {
-        types.append(TileType(id: "se\(i)", category: .season, suit: nil, rank: i, count: 1))
+        types.append(TileType(id: "se\(i)", category: .season, suit: nil, rank: i))
     }
 
     return types

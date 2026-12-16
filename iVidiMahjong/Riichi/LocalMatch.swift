@@ -31,6 +31,10 @@ final class LocalMatch: ObservableObject {
     @Published private(set) var engine: RiichiEngine!
     @Published private(set) var points: [Int] = [25000, 25000, 25000, 25000]
     @Published private(set) var riichiSticksOnTable = 0
+    /// Repeat counter: grows when the dealer stays or nobody wins, and makes the next win worth more.
+    @Published private(set) var honba = 0
+    /// What the hand that just ended gave or took from each seat, riichi bets included.
+    private(set) var pointChanges = [0, 0, 0, 0]
     @Published private(set) var matchOver = false
     @Published private(set) var pendingHumanSeats: [Int] = []
     @Published private(set) var awaitingHumanReaction = false
@@ -64,6 +68,7 @@ final class LocalMatch: ObservableObject {
         self.store = store
         points = save.points
         riichiSticksOnTable = save.riichiSticksOnTable
+        honba = save.honba
         roundWind = save.roundWind
         handNumber = save.handNumber
         dealerSeat = save.dealerSeat
@@ -89,20 +94,20 @@ final class LocalMatch: ObservableObject {
     func makeSnapshot() -> MatchSnapshot? {
         guard let engine, !matchOver else { return nil }
         guard engine.phase == .ended else {
-            return snapshot(dealer: dealerSeat, number: handNumber, hand: EngineSnapshot(engine))
+            return snapshot(dealer: dealerSeat, number: handNumber, honba: honba, hand: EngineSnapshot(engine))
         }
         // Between hands only the score matters: pick up again at the next deal.
         guard handSettled else { return nil }
         guard let next = nextDeal() else {
-            var save = snapshot(dealer: dealerSeat, number: handNumber, hand: nil)
+            var save = snapshot(dealer: dealerSeat, number: handNumber, honba: 0, hand: nil)
             save.finished = true
             return save
         }
-        return snapshot(dealer: next.dealer, number: next.number, hand: nil)
+        return snapshot(dealer: next.dealer, number: next.number, honba: next.honba, hand: nil)
     }
 
-    private func snapshot(dealer: Int, number: Int, hand: EngineSnapshot?) -> MatchSnapshot {
-        MatchSnapshot(isHuman: isHuman, botLevel: botLevel, points: points, riichiSticksOnTable: riichiSticksOnTable,
+    private func snapshot(dealer: Int, number: Int, honba: Int, hand: EngineSnapshot?) -> MatchSnapshot {
+        MatchSnapshot(isHuman: isHuman, botLevel: botLevel, points: points, riichiSticksOnTable: riichiSticksOnTable, honba: honba,
                       roundWind: roundWind, handNumber: number, dealerSeat: dealer, hand: hand)
     }
 
@@ -227,10 +232,7 @@ final class LocalMatch: ObservableObject {
                 responses[seatIndex] = .pass
                 continue
             }
-            let decision = chooseBotReaction(g, seatIndex, opts, botLevel)
-            if decision == .ron { responses[seatIndex] = .ron; continue }
-            if opts.ron { g.markPassedRon(seatIndex) }
-            responses[seatIndex] = decision
+            responses[seatIndex] = chooseBotReaction(g, seatIndex, opts, botLevel)
         }
 
         if !humanPending.isEmpty {
@@ -286,7 +288,6 @@ final class LocalMatch: ObservableObject {
 
     func humanReact(_ seatIndex: Int, _ action: ReactionResponse) {
         guard pendingHumanSeats.contains(seatIndex) else { return }
-        if action != .ron && engine.canRon(seatIndex) { engine.markPassedRon(seatIndex) }
         pendingReactionResponses[seatIndex] = action
         pendingHumanSeats.removeAll { $0 == seatIndex }
         if !pendingHumanSeats.isEmpty { return } // still waiting on other human seats
@@ -328,8 +329,8 @@ final class LocalMatch: ObservableObject {
                 } else {
                     pay = i == g.dealerSeat ? (win.payments.fromDealer ?? 0) : (win.payments.fromEachNonDealer ?? 0)
                 }
-                seatPoints[i] -= pay
-                seatPoints[winnerSeat] += pay
+                seatPoints[i] -= pay + honba * 100
+                seatPoints[winnerSeat] += pay + honba * 100
             }
             seatPoints[winnerSeat] += riichiSticksOnTable * 1000
             riichiSticksOnTable = 0
@@ -338,8 +339,10 @@ final class LocalMatch: ObservableObject {
                 seatPoints[result.ronDiscarder!] -= w.win.total
                 seatPoints[w.seat] += w.win.total
             }
+            // Sticks and honba go to the winner closest in turn to the discarder.
             if let first = result.ronWinners.first {
-                seatPoints[first.seat] += riichiSticksOnTable * 1000
+                seatPoints[result.ronDiscarder!] -= honba * 300
+                seatPoints[first.seat] += honba * 300 + riichiSticksOnTable * 1000
                 riichiSticksOnTable = 0
             }
         case .exhaustive:
@@ -348,6 +351,7 @@ final class LocalMatch: ObservableObject {
         }
 
         for i in 0..<4 { g.seats[i].points = seatPoints[i] }
+        pointChanges = zip(seatPoints, points).map { $0 - $1 }
         points = seatPoints
     }
 
@@ -356,6 +360,7 @@ final class LocalMatch: ObservableObject {
         guard let next = nextDeal() else { return endMatch() }
         dealerSeat = next.dealer
         handNumber = next.number
+        honba = next.honba
         startHand()
     }
 
@@ -370,8 +375,11 @@ final class LocalMatch: ObservableObject {
         emit(.matchEnd)
     }
 
+    /// The finished hand was the last one: only the standings are left.
+    var isLastHand: Bool { handSettled && nextDeal() == nil }
+
     /// Who deals next once the current hand is settled, or nil when the match is over.
-    private func nextDeal() -> (dealer: Int, number: Int)? {
+    private func nextDeal() -> (dealer: Int, number: Int, honba: Int)? {
         guard let result = engine?.result else { return nil }
         let dealerStays: Bool
         switch result.kind {
@@ -379,8 +387,8 @@ final class LocalMatch: ObservableObject {
         case .ron: dealerStays = result.ronWinners.contains { $0.seat == dealerSeat }
         case .exhaustive: dealerStays = result.dealerTenpai
         }
-        if dealerStays { return (dealerSeat, handNumber) }
-        return handNumber < 4 ? ((dealerSeat + 1) % 4, handNumber + 1) : nil
+        if dealerStays { return (dealerSeat, handNumber, honba + 1) }
+        return handNumber < 4 ? ((dealerSeat + 1) % 4, handNumber + 1, result.kind == .exhaustive ? honba + 1 : 0) : nil
     }
 
     /// Clears the watchdog timer and invalidates any pending scheduled action (via the

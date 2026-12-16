@@ -71,6 +71,23 @@ struct Board3DView: View {
 
 }
 
+/// Read from the tiles in play, since every difficulty and level has its own layout.
+struct BoardExtents {
+    let minX: Int
+    let maxX: Int
+    let minY: Int
+    let maxY: Int
+    let maxZ: Int
+
+    init(tiles: [GameTile]) {
+        minX = tiles.map { $0.x }.min() ?? 0
+        maxX = tiles.map { $0.x }.max() ?? 0
+        minY = tiles.map { $0.y }.min() ?? 0
+        maxY = tiles.map { $0.y }.max() ?? 0
+        maxZ = tiles.map { $0.z }.max() ?? 0
+    }
+}
+
 final class BoardSceneController: NSObject {
     private weak var view: BoardSceneView?
     private let scene = SCNScene()

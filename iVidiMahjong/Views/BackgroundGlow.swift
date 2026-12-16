@@ -37,23 +37,17 @@ struct BrandLogo: View {
 }
 
 struct FooterCredits: View {
+    @EnvironmentObject var loc: Localization
+
     var body: some View {
-        let loc = Localization.shared
-        HStack(spacing: 6) {
-            Text(loc.t("developedBy"))
-                .foregroundColor(Theme.textDim)
-            Text("David Arsénio Martins")
-                .fontWeight(.semibold)
-                .foregroundColor(Theme.text)
-            Text("·").foregroundColor(Theme.textFaint)
+        VStack(spacing: 0) {
+            Text("\(loc.t("developedBy")) David Arsénio Martins").foregroundColor(Theme.textDim)
             Link("ividi.dev", destination: URL(string: "https://ividi.dev/")!)
                 .foregroundColor(Theme.accent)
-            Text("·").foregroundColor(Theme.textFaint)
-            Link("GitHub", destination: URL(string: "https://github.com/VidiPT89/")!)
-                .foregroundColor(Theme.accent)
+                .frame(minWidth: 88, minHeight: 44).contentShape(Rectangle())
+                .accessibilityLabel(loc.lang == .pt ? "Site do autor" : "Author's website")
         }
         .rounded(12)
-        .padding(.bottom, 14)
     }
 }
 

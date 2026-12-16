@@ -151,6 +151,7 @@ struct MainMenuView: View {
                         DifficultyPicker(selected: $selectedDifficulty)
                     }
                     Button(loc.t("howToPlay"), action: onHowToPlay).buttonStyle(GhostButtonStyle())
+                    FooterCredits()
                 }
                 .frame(maxWidth: 480).padding(24).frame(maxWidth: .infinity)
             }
@@ -164,5 +165,4 @@ struct MainMenuView: View {
             .rotationEffect(.degrees(angle))
             .shadow(color: .black.opacity(0.4), radius: 12, y: 16)
     }
-
 }

@@ -39,29 +39,17 @@ func isTerminalOrHonor(_ typeId: String) -> Bool {
     isHonor(typeId) || isTerminal(typeId)
 }
 
-struct RiichiTile: Codable {
-    let id: Int
-    let typeId: String
-}
-
 /// Builds one shuffled 136-tile wall.
-func buildWall<G: RandomNumberGenerator>(using rng: inout G) -> [RiichiTile] {
-    var tiles: [RiichiTile] = []
-    var uid = 0
-    for typeId in STANDARD_TYPE_IDS {
-        for _ in 0..<4 {
-            tiles.append(RiichiTile(id: uid, typeId: typeId))
-            uid += 1
-        }
-    }
+func buildWall<G: RandomNumberGenerator>(using rng: inout G) -> [String] {
+    var tiles = STANDARD_TYPE_IDS.flatMap { Array(repeating: $0, count: 4) }
     tiles.shuffle(using: &rng)
     return tiles
 }
 
 struct DealtWall {
-    var liveWall: [RiichiTile]
-    var deadWall: [RiichiTile]
-    var hands: [[RiichiTile]]
+    var liveWall: [String]
+    var deadWall: [String]
+    var hands: [[String]]
 }
 
 /// Deals a fresh hand: 13 tiles to each of 4 seats (E/S/W/N), a 14-tile dead wall (dora
@@ -74,13 +62,13 @@ func dealWall() -> DealtWall {
 
 func dealWall<G: RandomNumberGenerator>(using rng: inout G) -> DealtWall {
     var wall = buildWall(using: &rng)
-    var hands: [[RiichiTile]] = [[], [], [], []]
+    var hands: [[String]] = [[], [], [], []]
     for _ in 0..<13 {
         for seat in 0..<4 {
             hands[seat].append(wall.removeLast())
         }
     }
-    var deadWall: [RiichiTile] = []
+    var deadWall: [String] = []
     for _ in 0..<14 {
         deadWall.append(wall.removeLast())
     }

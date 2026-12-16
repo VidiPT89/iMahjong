@@ -23,16 +23,41 @@ final class NavigationUITests: XCTestCase {
             let pass = app.buttons["Pass"]
             XCTAssertTrue(pass.waitForExistence(timeout: 5))
             // Near the edge: the whole button has to answer, not just its text.
-            let edge = pass.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
-            #if os(macOS)
-            edge.click()
-            #else
-            edge.tap()
-            #endif
+            pass.pressEdge()
             sleep(1)
             XCTAssertFalse(pass.exists)
             app.terminate()
         }
+    }
+
+    /// Near the edge: the whole Riichi button has to answer, not just its text.
+    func testTableActionsAnswerNearTheirEdge() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ividimahjong-lang", "en", "-ividimahjong-debug-reset", "YES", "-ividimahjong-debug-screen", "actions"]
+        app.launch()
+        let riichi = app.buttons["Riichi"]
+        XCTAssertTrue(riichi.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Tsumo"].exists && app.buttons["Kan"].exists)
+        riichi.pressEdge()
+        sleep(1)
+        XCTAssertFalse(riichi.exists)
+    }
+
+    /// The last hand shows what it paid and leads to the final standings.
+    func testLastHandLeadsToTheStandings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ividimahjong-lang", "en", "-ividimahjong-debug-reset", "YES", "-ividimahjong-debug-screen", "result"]
+        app.launch()
+        let standings = app.buttons["See Standings"]
+        XCTAssertTrue(standings.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Honba 1: +300"].exists)
+        snapshot("15-result", "en")
+        standings.press()
+        let menu = app.buttons["Back to Menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        snapshot("16-standings", "en")
+        menu.press()
+        XCTAssertTrue(app.buttons["startMatch"].waitForExistence(timeout: 5))
     }
 
     #if os(iOS)
@@ -40,7 +65,7 @@ final class NavigationUITests: XCTestCase {
     @available(iOS 17.0, *)
     func testAccessibilityAudit() throws {
         continueAfterFailure = true
-        for screen in ["", "academy", "lesson3", "waits", "discard", "path", "yaku", "safety", "score", "daily", "setup", "coach", "levels", "howto", "solitaire"] {
+        for screen in ["", "academy", "lesson3", "waits", "discard", "path", "yaku", "safety", "score", "daily", "setup", "coach", "result", "actions", "levels", "howto", "solitaire"] {
             let app = XCUIApplication()
             app.launchArguments = ["-ividimahjong-lang", "pt", "-ividimahjong-coach", "YES", "-ividimahjong-debug-reset", "YES"]
                 + (screen.isEmpty ? [] : ["-ividimahjong-debug-screen", screen])
@@ -242,6 +267,15 @@ final class NavigationUITests: XCTestCase {
 }
 
 private extension XCUIElement {
+    func pressEdge() {
+        let edge = coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+        #if os(macOS)
+        edge.click()
+        #else
+        edge.tap()
+        #endif
+    }
+
     /// tap() on iOS, click() on the Mac.
     func press() {
         #if os(macOS)

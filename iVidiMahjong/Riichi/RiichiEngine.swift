@@ -66,11 +66,8 @@ struct EvaluatedWin {
     var han: Int
     var fu: Int
     var yakuman: Bool
-    var yakumanCount: Int
-    var base: Int
     var total: Int
     var payments: ScorePayments
-    var concealedAtWin: [String]
 }
 
 struct HandResult {
@@ -81,7 +78,6 @@ struct HandResult {
     var ronDiscarder: Int?
     var ronWinners: [(seat: Int, win: EvaluatedWin)] = []
     var tenpaiSeats: [Int] = []
-    var notenSeats: [Int] = []
     var exhaustivePayments: [Int: Int] = [:]
     var dealerTenpai: Bool = false
 }
@@ -98,8 +94,8 @@ enum ReactionResolution {
 }
 
 final class RiichiEngine {
-    var liveWall: [RiichiTile]
-    var deadWall: [RiichiTile]
+    var liveWall: [String]
+    var deadWall: [String]
     let dealerSeat: Int
     let roundWind: String
     var doraRevealedCount = 1
@@ -129,7 +125,7 @@ final class RiichiEngine {
             RiichiSeat(
                 seatIndex: i,
                 wind: winds[i],
-                hand: dealt.hands[i].map { $0.typeId },
+                hand: dealt.hands[i],
                 points: points?[i] ?? 25000
             )
         }
@@ -158,8 +154,8 @@ final class RiichiEngine {
     func seat(_ i: Int) -> RiichiSeat { seats[i] }
     func activeSeat() -> RiichiSeat { seats[currentSeat] }
 
-    func doraIndicators() -> [String] { deadWall.prefix(doraRevealedCount).map { $0.typeId } }
-    func uraDoraIndicators() -> [String] { Array(deadWall[5..<min(5 + uraDoraRevealedCount, deadWall.count)]).map { $0.typeId } }
+    func doraIndicators() -> [String] { Array(deadWall.prefix(doraRevealedCount)) }
+    func uraDoraIndicators() -> [String] { Array(deadWall[5..<min(5 + uraDoraRevealedCount, deadWall.count)]) }
 
     func doraTypeFor(_ indicator: String) -> String {
         let t = TILE_TYPES_BY_ID[indicator]!
@@ -198,7 +194,7 @@ final class RiichiEngine {
             phase = .ended
             return .exhaustive(r)
         }
-        let tile: RiichiTile
+        let tile: String
         if fromDead {
             let replacementIndex = 13 - replacementDrawCount
             tile = deadWall[replacementIndex]
@@ -209,11 +205,11 @@ final class RiichiEngine {
         }
         let s = activeSeat()
         if !s.riichi { s.furitenUntilNextDraw = false }
-        s.hand.append(tile.typeId)
+        s.hand.append(tile)
         s.hand.sort()
-        turnDrawnTile = tile.typeId
+        turnDrawnTile = tile
         phase = .discard
-        return .drawn(seat: currentSeat, tile: tile.typeId, rinshan: fromDead)
+        return .drawn(seat: currentSeat, tile: tile, rinshan: fromDead)
     }
 
     func canDeclareTsumo() -> Bool {
@@ -253,6 +249,7 @@ final class RiichiEngine {
             haitei: winType == .tsumo && liveWall.isEmpty && !isRinshanDraw,
             houtei: winType == .ron && liveWall.isEmpty,
             rinshan: winType == .tsumo && isRinshanDraw,
+            firstDraw: winType == .tsumo && !anyCall && s.discardHistory.isEmpty,
             doraCount: 0,
             uraDoraCount: 0
         )
@@ -262,8 +259,8 @@ final class RiichiEngine {
         guard let best = bestYakuResult(winCheck, concealed, ctx) else { return nil }
         let score = scorePoints(best, isDealer: s.seatIndex == dealerSeat, winType: winType)
         return EvaluatedWin(
-            yakuList: best.yakuList, han: best.han, fu: best.fu, yakuman: best.yakuman, yakumanCount: best.yakumanCount,
-            base: score.base, total: score.total, payments: score.payments, concealedAtWin: concealed
+            yakuList: best.yakuList, han: best.han, fu: best.fu, yakuman: best.yakuman,
+            total: score.total, payments: score.payments
         )
     }
 
@@ -318,11 +315,6 @@ final class RiichiEngine {
         return summary
     }
 
-    /// Marks a seat as having declined an available ron (temporary furiten).
-    func markPassedRon(_ seatIndex: Int) {
-        seats[seatIndex].furitenUntilNextDraw = true
-    }
-
     /// Resolves one discard's reaction window given each seat's declared intent.
     /// Applies standard priority: ron > pon/kan > chi > nothing.
     func resolveReactions(_ responses: [Int: ReactionResponse]) -> ReactionResolution {
@@ -330,7 +322,9 @@ final class RiichiEngine {
         // trust `responses` at face value.
         let summary = getReactionSummary()
 
-        let ronSeats = responses.keys.sorted().filter { summary[$0]?.ron == true && responses[$0] == .ron }
+        // In turn order from the discarder: the first one also takes the riichi sticks.
+        let discarderSeat = lastDiscard!.seat
+        let ronSeats = (1...3).map { (discarderSeat + $0) % 4 }.filter { summary[$0]?.ron == true && responses[$0] == .ron }
         if !ronSeats.isEmpty {
             let winners: [(seat: Int, win: EvaluatedWin)] = ronSeats.compactMap { i in
                 let s = seats[i]
@@ -354,8 +348,9 @@ final class RiichiEngine {
         seats[lastDiscard!.seat].riichiDiscardPending = false
         for s in seats where s.riichi && s.seatIndex != lastDiscard!.seat { s.passedSinceRiichi.insert(lastDiscard!.tile) }
 
-        for (i, response) in responses {
-            if response != .ron && summary[i]?.ron == true { seats[i].furitenUntilNextDraw = true }
+        // Letting a tile that completes the hand go by is furiten, even without a yaku for it.
+        for s in seats where s.seatIndex != lastDiscard!.seat && checkWin(s.hand + [lastDiscard!.tile], s.melds).win {
+            s.furitenUntilNextDraw = true
         }
 
         if let ponSeat = responses.keys.sorted().first(where: { i in
@@ -513,7 +508,7 @@ final class RiichiEngine {
             for i in 0..<4 { payments[i] = 0 }
         }
         return HandResult(
-            kind: .exhaustive, tenpaiSeats: tenpaiSeats, notenSeats: notenSeats,
+            kind: .exhaustive, tenpaiSeats: tenpaiSeats,
             exhaustivePayments: payments, dealerTenpai: tenpaiSeats.contains(dealerSeat)
         )
     }

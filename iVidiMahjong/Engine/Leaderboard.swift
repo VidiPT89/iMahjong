@@ -27,10 +27,6 @@ enum Leaderboard {
         UserDefaults.standard.set(data, forKey: key)
     }
 
-    static func entry(for difficulty: Difficulty) -> LeaderboardEntry {
-        loadAll()[difficulty.rawValue] ?? LeaderboardEntry()
-    }
-
     /// Records a completed game, keeping whichever of the previous best / new result is
     /// better for each metric independently (a win can improve the time record, the moves
     /// record, both, or neither). Returns the entry after the update plus whether each
@@ -55,11 +51,6 @@ enum Leaderboard {
         all[difficulty.rawValue] = current
         saveAll(all)
         return (current, newBestTime, newBestMoves)
-    }
-
-    static func clear() {
-        UserDefaults.standard.removeObject(forKey: key)
-        UserDefaults.standard.removeObject(forKey: infiniteBestLevelKey)
     }
 
     private static let infiniteBestLevelKey = "ividimahjong-leaderboard-infinite-bestLevel"

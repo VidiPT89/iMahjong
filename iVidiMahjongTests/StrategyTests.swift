@@ -84,7 +84,7 @@ final class StrategyTests: XCTestCase {
 
     func testFarHandFoldsAgainstRiichi() throws {
         let hand = ["m1", "m4", "m7", "p2", "p5", "p8", "s3", "s6", "s9", "wE", "wS", "wW", "wN", "m5"]
-        let threat = Threat(seat: 2, safe: ["m5"])
+        let threat = Threat(safe: ["m5"])
         let pick = try XCTUnwrap(recommendDiscard(view(hand, threats: [threat])))
         XCTAssertEqual(pick.tile, "m5")
         XCTAssertEqual(pick.fold?.reason, .alreadyPassed)
@@ -92,7 +92,7 @@ final class StrategyTests: XCTestCase {
     }
 
     func testDangerOrder() {
-        let threat = Threat(seat: 1, safe: ["p4", "m1", "m7"])
+        let threat = Threat(safe: ["p4", "m1", "m7"])
         func level(_ tile: String, seen: [String] = []) -> Int { danger(of: tile, against: threat, seen: seen).level }
         XCTAssertEqual(level("p4"), 0)
         XCTAssertEqual(danger(of: "p1", against: threat, seen: []).reason, .suji)
@@ -164,7 +164,7 @@ final class StrategyTests: XCTestCase {
         let tile = game.seats[0].hand.first { candidate in !checkWin(game.seats[2].hand + [candidate], []).win }!
         game.discard(tile)
         _ = game.resolveReactions([:])
-        XCTAssertTrue(game.view(for: 0).threats.first { $0.seat == 2 }!.safe.contains(tile))
+        XCTAssertTrue(game.view(for: 0).threats[0].safe.contains(tile))
     }
 
     // MARK: - Bots
@@ -221,7 +221,7 @@ final class StrategyTests: XCTestCase {
                 XCTAssertEqual(copy.seats.map(\.hand), game.seats.map(\.hand))
                 XCTAssertEqual(copy.legalDiscards(), game.legalDiscards())
                 XCTAssertEqual(copy.doraIndicators(), game.doraIndicators())
-                XCTAssertEqual(copy.liveWall.map(\.id), game.liveWall.map(\.id))
+                XCTAssertEqual(copy.liveWall, game.liveWall)
             }
         }
     }
@@ -277,7 +277,7 @@ final class StrategyTests: XCTestCase {
     func testStandingsSurviveClosingAfterTheLastHand() throws {
         let store = MatchStore(defaults: UserDefaults(suiteName: "match-tests-\(UUID().uuidString)")!)
         let last = MatchSnapshot(isHuman: [true, true, true, true], botLevel: .normal, points: [24000, 25000, 26000, 24000],
-                                 riichiSticksOnTable: 1, roundWind: "wE", handNumber: 4, dealerSeat: 3, hand: nil)
+                                 riichiSticksOnTable: 1, honba: 0, roundWind: "wE", handNumber: 4, dealerSeat: 3, hand: nil)
         let match = LocalMatch(restoring: last, store: store)
         defer { match.stop() }
         match.startHand()

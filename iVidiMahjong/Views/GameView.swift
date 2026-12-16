@@ -17,6 +17,7 @@ struct GameView: View {
     let onExit: () -> Void
 
     @State private var modal: ModalKind = .none
+    @State private var recordLine: String?
     @State private var transitionTask: Task<Void, Never>?
     @State private var toastMessage: String?
     @State private var toastTask: Task<Void, Never>?
@@ -57,6 +58,7 @@ struct GameView: View {
                     moves: engine.moves,
                     score: currentScore,
                     subtitle: engine.difficulty == .infinite ? loc.t("allLevelsComplete") : nil,
+                    record: recordLine,
                     onPlayAgain: { restartGame(wholeRun: true) },
                     onMenu: { SaveStore.clear(); onExit() }
                 ).zIndex(600)
@@ -234,7 +236,7 @@ struct GameView: View {
                     handleInfiniteLevelCleared()
                 } else {
                     SaveStore.clear()
-                    Leaderboard.recordWin(difficulty: engine.difficulty, timeSeconds: engine.elapsedSeconds, moves: engine.moves)
+                    recordLine = recordText(Leaderboard.recordWin(difficulty: engine.difficulty, timeSeconds: engine.elapsedSeconds, moves: engine.moves))
                     SoundManager.win()
                     scheduleTransition(after: 0.8) { modal = .win }
                 }
@@ -263,7 +265,8 @@ struct GameView: View {
     private func handleInfiniteLevelCleared() {
         engine.pause()
         let clearedLevel = engine.level
-        _ = Leaderboard.recordInfiniteLevel(clearedLevel)
+        recordLine = nil
+        Leaderboard.recordInfiniteLevel(clearedLevel)
         SoundManager.win()
 
         if clearedLevel >= LEVELS_MAX_LEVEL {
@@ -349,6 +352,18 @@ struct GameView: View {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard !Task.isCancelled else { return }
             withAnimation { toastMessage = nil }
+        }
+    }
+
+    private func recordText(_ result: (entry: LeaderboardEntry, newBestTime: Bool, newBestMoves: Bool)) -> String {
+        let pt = loc.lang == .pt
+        switch (result.newBestTime, result.newBestMoves) {
+        case (true, true): return pt ? "Novo recorde de tempo e de jogadas!" : "New best time and fewest moves!"
+        case (true, false): return pt ? "Novo recorde de tempo!" : "New best time!"
+        case (false, true): return pt ? "Novo recorde de jogadas!" : "New fewest moves!"
+        case (false, false):
+            let time = formattedTime(result.entry.bestTimeSeconds ?? 0), moves = result.entry.bestMoves ?? 0
+            return pt ? "O teu recorde: \(time) · \(moves) jogadas" : "Your best: \(time) · \(moves) moves"
         }
     }
 

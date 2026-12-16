@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppScreen {
-    case splash, menu, howToPlay, game, levelSelect
+    case menu, howToPlay, game, levelSelect
     case traditionalSetup, traditionalTable
     case academy, lesson(Int), drill(DrillSession)
 }
@@ -35,8 +35,6 @@ struct RootView: View {
     var body: some View {
         ZStack {
             switch screen {
-            case .splash:
-                SplashView { goToMenu() }
             case .menu:
                 MainMenuView(
                     hasSave: hasSave,
@@ -116,7 +114,7 @@ struct RootView: View {
     }
 
     #if DEBUG
-    /// Debug builds only: `-ividimahjong-debug-screen <solitaire|levels|level1|riichi|coach|howto|academy|lesson3|waits|discard|path|yaku|safety|score|daily|setup|saved-call>`
+    /// Debug builds only: `-ividimahjong-debug-screen <solitaire|levels|level1|riichi|coach|howto|academy|lesson3|waits|discard|path|yaku|safety|score|daily|setup|saved-call|result|actions>`
     /// opens that screen directly, so store screenshots can be captured on the Mac without
     /// UI automation. Riichi runs with four bots so the table fills up on its own.
     private func openDebugScreen() {
@@ -141,11 +139,42 @@ struct RootView: View {
             localMatch = match
             match.startHand()
             screen = .traditionalTable
+        case "result": showLastHandResult()
+        case "actions": showTableActions()
         case "saved-call":
             savePendingCall()
             hasMatch = true
         default: break
         }
+    }
+
+    /// A drawn hand that can win, declare Riichi or call a concealed Kan.
+    private func showTableActions() {
+        let match = LocalMatch(isHuman: [true, false, false, false])
+        localMatch = match
+        match.startHand()
+        match.engine.seats[0].hand = ["m1", "m1", "m1", "m1", "m2", "m3", "p2", "p3", "p4", "s6", "s7", "s8", "dR", "dR"]
+        match.engine.turnDrawnTile = "dR"
+        screen = .traditionalTable
+    }
+
+    /// Wins the last hand of a match with a repeat and a riichi stick on the table.
+    private func showLastHandResult() {
+        let match = LocalMatch(restoring: MatchSnapshot(
+            isHuman: [true, false, false, false], botLevel: .normal, points: [23000, 27000, 26000, 23000],
+            riichiSticksOnTable: 1, honba: 1, roundWind: "wE", handNumber: 4, dealerSeat: 3, hand: nil
+        ))
+        localMatch = match
+        match.startHand()
+        match.stop()
+        let game = match.engine!
+        game.seats[0].hand = ["m2", "m3", "m4", "p2", "p3", "p4", "p6", "p7", "p8", "s2", "s3", "s4", "s5", "s5"]
+        game.seats[0].discardHistory = ["wN"]
+        game.currentSeat = 0
+        game.turnDrawnTile = "s4"
+        game.phase = .discard
+        match.humanDeclareTsumo()
+        screen = .traditionalTable
     }
 
     /// Plays a hand until the player at East can claim a discard, and saves the match there.
@@ -160,7 +189,7 @@ struct RootView: View {
                     if let mine = game.getReactionSummary()[0], mine.pon || !mine.chi.isEmpty, !mine.ron {
                         return MatchStore.standard.save(MatchSnapshot(
                             isHuman: [true, false, false, false], botLevel: .normal, points: game.seats.map(\.points),
-                            riichiSticksOnTable: 0, roundWind: "wE", handNumber: 1, dealerSeat: 0, hand: EngineSnapshot(game)
+                            riichiSticksOnTable: 0, honba: 0, roundWind: "wE", handNumber: 1, dealerSeat: 0, hand: EngineSnapshot(game)
                         ))
                     }
                     _ = game.resolveReactions([:])
@@ -169,10 +198,6 @@ struct RootView: View {
         }
     }
     #endif
-
-    private func goToMenu() {
-        withAnimation(.easeOut(duration: 0.5)) { screen = .menu }
-    }
 
     private func startNewGame() {
         engine.reset(difficulty: difficultyStore.value)

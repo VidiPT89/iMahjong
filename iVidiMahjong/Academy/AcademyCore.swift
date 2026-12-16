@@ -208,16 +208,6 @@ enum FuPart: Equatable {
     case triplet(tile: String, concealed: Bool, fu: Int)
     case valuePair(tile: String, fu: Int)
     case wait(WaitShape, fu: Int)
-
-    var fu: Int {
-        switch self {
-        case .base(let fu), .pinfu(let fu): return fu
-        case .sevenPairs: return 25
-        case .closedRon: return 10
-        case .tsumo: return 2
-        case .triplet(_, _, let fu), .valuePair(_, let fu), .wait(_, let fu): return fu
-        }
-    }
 }
 
 func waitShape(_ eval: BestEvaluation) -> WaitShape? {
@@ -255,20 +245,6 @@ func fuBreakdown(_ eval: BestEvaluation) -> [FuPart] {
         parts.append(.wait(shape, fu: [.kanchan, .penchan, .tanki].contains(shape) ? 2 : 0))
     }
     return parts
-}
-
-/// Rounds raw fu the way the scoring table does (up to the next 10, minimum 30) — except
-/// for the fixed-fu shapes (pinfu, seven pairs).
-func roundedFu(_ parts: [FuPart]) -> Int {
-    if parts.count == 1, let only = parts.first {
-        switch only {
-        case .pinfu(let fu): return fu
-        case .sevenPairs: return 25
-        default: break
-        }
-    }
-    let raw = parts.reduce(0) { $0 + $1.fu }
-    return max(30, Int(ceil(Double(raw) / 10)) * 10)
 }
 
 struct ScoreDrill {

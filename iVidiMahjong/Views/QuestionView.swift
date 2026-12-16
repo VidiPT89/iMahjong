@@ -170,23 +170,9 @@ struct QuestionView: View {
             Text(pt ? "= \(r.fu) fu (arredondado à dezena)" : "= \(r.fu) fu (rounded up to 10)")
                 .rounded(14, .bold).foregroundColor(Theme.accent)
             SectionLabel(text: pt ? "Pontos" : "Points")
-            Text(limitName(han: r.han, base: base) ?? "\(r.fu) × 2^(\(r.han) + 2) = \(base)")
+            Text(limitName(han: r.han, fu: r.fu).map { pt ? "\(r.han) han: \($0), base fixa \(base)" : "\(r.han) han: \($0), fixed base \(base)" } ?? "\(r.fu) × 2^(\(r.han) + 2) = \(base)")
                 .rounded(13).foregroundColor(Theme.text)
             instruction(payment)
         }
-    }
-
-    func limitName(han: Int, base: Int) -> String? {
-        let name: String
-        switch han {
-        case 13...: name = "Yakuman"
-        case 11...12: name = "Sanbaiman"
-        case 8...10: name = "Baiman"
-        case 6...7: name = "Haneman"
-        default:
-            guard han >= 5 || base == 2000 else { return nil }
-            name = "Mangan"
-        }
-        return pt ? "\(han) han: \(name), base fixa \(base)" : "\(han) han: \(name), fixed base \(base)"
     }
 }

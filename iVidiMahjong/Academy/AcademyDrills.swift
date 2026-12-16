@@ -47,8 +47,6 @@ struct PathDrill {
     let hand: [String]
     let options: [DiscardAdvice]
     let best: Set<String>
-    /// Distance to tenpai after the best discard.
-    let shanten: Int
 }
 
 func makePathDrill<G: RandomNumberGenerator>(using rng: inout G) -> PathDrill {
@@ -65,7 +63,7 @@ func makePathDrill<G: RandomNumberGenerator>(using rng: inout G) -> PathDrill {
         let options = analyseDiscards(hand)
         let best = mostEfficient(options)
         guard let first = best.first, (1...2).contains(first.shanten), best.count <= 3 else { continue }
-        return PathDrill(hand: hand, options: options, best: Set(best.map(\.tile)), shanten: first.shanten)
+        return PathDrill(hand: hand, options: options, best: Set(best.map(\.tile)))
     }
 }
 
@@ -120,7 +118,7 @@ func makeSafetyDrill<G: RandomNumberGenerator>(using rng: inout G) -> SafetyDril
         let hand = sortTiles(Array(tiles.suffix(14)))
         guard !checkWin(hand, []).win else { continue }
         let view = SeatView(hand: hand, melds: [], seatWind: "wS", roundWind: "wE", ownDiscards: [], visible: river,
-                            dora: [], threats: [Threat(seat: 1, safe: Set(river))], legal: Array(Set(hand)))
+                            dora: [], threats: [Threat(safe: Set(river))], legal: Array(Set(hand)))
         let options = safestDiscards(view)
         guard let safest = options.first, (safest.level == 0) == wantsSafeTile, safest.level <= 4 else { continue }
         let best = options.filter { $0.level == safest.level }

@@ -5,7 +5,6 @@ import Foundation
 
 /// An opponent in riichi and the tiles that cannot deal into them.
 struct Threat {
-    let seat: Int
     let safe: Set<String>
 }
 
@@ -31,7 +30,7 @@ extension RiichiEngine {
             visible: seats.flatMap { $0.discards + ($0.seatIndex == seatIndex ? [] : $0.melds.flatMap(\.tiles)) } + doraIndicators(),
             dora: doraIndicators().map { doraTypeFor($0) },
             threats: seats.filter { $0.riichi && $0.seatIndex != seatIndex }
-                .map { Threat(seat: $0.seatIndex, safe: Set($0.discardHistory).union($0.passedSinceRiichi)) },
+                .map { Threat(safe: Set($0.discardHistory).union($0.passedSinceRiichi)) },
             legal: seatIndex == currentSeat ? legalDiscards() : []
         )
     }
