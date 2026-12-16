@@ -119,6 +119,8 @@ struct GhostButtonStyle: ButtonStyle {
             .frame(maxWidth: 340)
             .padding(.vertical, 12)
             .background(configuration.isPressed ? Theme.bgPanel : Color.clear)
+            // A clear background takes no touches: without this only the text would answer.
+            .contentShape(Rectangle())
             .cornerRadius(Theme.radius)
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.radius)

@@ -116,7 +116,7 @@ struct RootView: View {
     }
 
     #if DEBUG
-    /// Debug builds only: `-ividimahjong-debug-screen <solitaire|levels|level1|riichi|coach|howto|academy|lesson3|waits|discard|path|yaku|safety|score|daily|setup>`
+    /// Debug builds only: `-ividimahjong-debug-screen <solitaire|levels|level1|riichi|coach|howto|academy|lesson3|waits|discard|path|yaku|safety|score|daily|setup|saved-call>`
     /// opens that screen directly, so store screenshots can be captured on the Mac without
     /// UI automation. Riichi runs with four bots so the table fills up on its own.
     private func openDebugScreen() {
@@ -141,7 +141,31 @@ struct RootView: View {
             localMatch = match
             match.startHand()
             screen = .traditionalTable
+        case "saved-call":
+            savePendingCall()
+            hasMatch = true
         default: break
+        }
+    }
+
+    /// Plays a hand until the player at East can claim a discard, and saves the match there.
+    private func savePendingCall() {
+        while true {
+            let game = RiichiEngine()
+            while game.phase != .ended {
+                switch game.phase {
+                case .draw: _ = game.draw()
+                case .discard: game.discard(game.turnDrawnTile ?? game.legalDiscards()[0])
+                default:
+                    if let mine = game.getReactionSummary()[0], mine.pon || !mine.chi.isEmpty, !mine.ron {
+                        return MatchStore.standard.save(MatchSnapshot(
+                            isHuman: [true, false, false, false], botLevel: .normal, points: game.seats.map(\.points),
+                            riichiSticksOnTable: 0, roundWind: "wE", handNumber: 1, dealerSeat: 0, hand: EngineSnapshot(game)
+                        ))
+                    }
+                    _ = game.resolveReactions([:])
+                }
+            }
         }
     }
     #endif

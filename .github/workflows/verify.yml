@@ -8,5 +8,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift test
-      - run: xcodebuild -project iVidiMahjong.xcodeproj -scheme iVidiMahjong-macOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
+      - run: xcodebuild -project iVidiMahjong.xcodeproj -scheme iVidiMahjong-macOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -resultBundlePath mac-tests.xcresult test
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-tests
+          path: mac-tests.xcresult
       - run: xcodebuild -project iVidiMahjong.xcodeproj -scheme iVidiMahjong-iOS -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

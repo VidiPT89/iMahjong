@@ -65,7 +65,7 @@ struct Board3DView: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))
-                .foregroundColor(Theme.text).frame(width: 44, height: 44)
+                .foregroundColor(Theme.text).frame(width: 44, height: 44).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(label).help(label)
     }
 

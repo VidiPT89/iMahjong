@@ -28,7 +28,7 @@ xcodebuild -project iVidiMahjong.xcodeproj -scheme iVidiMahjong-iOS \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-UI tests (`iVidiMahjongUITests` on iOS, `iVidiMahjongMacUITests` on the Mac) walk the main screens; with `TEST_RUNNER_STORE_SHOTS=1` they keep a screenshot per screen. The Mac runner needs UI automation enabled on that machine. Debug builds also accept `-ividimahjong-debug-screen solitaire|levels|level1|riichi|coach|howto|academy|lesson3|waits|discard|path|yaku|safety|score|daily|setup` to open a screen directly, and `-ividimahjong-debug-reset YES` to start with no saved data.
+UI tests (`iVidiMahjongUITests` on iOS, `iVidiMahjongMacUITests` on the Mac) walk the main screens; with `TEST_RUNNER_STORE_SHOTS=1` they keep a screenshot per screen. The Mac runner needs UI automation enabled on that machine. Debug builds also accept `-ividimahjong-debug-screen solitaire|levels|level1|riichi|coach|howto|academy|lesson3|waits|discard|path|yaku|safety|score|daily|setup|saved-call` to open a screen directly, and `-ividimahjong-debug-reset YES` to start with no saved data.
 
 ## Rules and limits
 

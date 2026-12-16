@@ -179,6 +179,7 @@ struct HowToPlayView: View {
             }
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

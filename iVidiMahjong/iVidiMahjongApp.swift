@@ -16,6 +16,14 @@ struct iVidiMahjongApp: App {
     }
     #endif
 
+    #if os(macOS)
+    /// 1280 x 800, or what fits on a smaller or scaled display.
+    private static var windowSize: CGSize {
+        let area = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1280, height: 828)
+        return CGSize(width: min(1280, area.width), height: min(800, area.height - 28))
+    }
+    #endif
+
     var body: some Scene {
         #if os(macOS)
         // A single window: every screen shares one save slot, so a second window would
@@ -25,7 +33,7 @@ struct iVidiMahjongApp: App {
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 900, minHeight: 640)
         }
-        .defaultSize(width: 1280, height: 800)
+        .defaultSize(Self.windowSize)
         #else
         WindowGroup {
             RootView()

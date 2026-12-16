@@ -22,6 +22,7 @@ struct AcademyView: View {
                             Text(pt ? "\(done.count) de \(ACADEMY_LESSONS.count) lições" : "\(done.count) of \(ACADEMY_LESSONS.count) lessons")
                                 .rounded(15, .semibold).foregroundColor(Theme.text)
                             ProgressView(value: Double(done.count), total: Double(ACADEMY_LESSONS.count)).tint(Theme.accent)
+                                .accessibilityHidden(true) // The line above already says it.
                             Text(pt ? "Cada lição leva 2 minutos e acaba com uma pergunta." : "Each lesson takes 2 minutes and ends with a question.")
                                 .rounded(12).foregroundColor(Theme.textDim)
                         }
